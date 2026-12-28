@@ -40,6 +40,7 @@ export default function App() {
   return (
     <div className="app-shell">
       <Navigation activePage={activePage} />
+      <div className="main-shell"><div className="topbar"><span>Workspace <b>/</b> {dashboard ? "Overview" : projectId ? "Project details" : "Projects"}</span><span className="topbar-right"><span className="today-label">MONDAY, YOUR WORKSPACE</span><span className="topbar-avatar">JD</span></span></div>
       {dashboard ? (
         <DashboardPage onBack={goToProjects} />
       ) : projectId ? (
@@ -47,6 +48,7 @@ export default function App() {
       ) : (
         <ProjectListPage onOpenProject={openProject} />
       )}
+      </div>
     </div>
   );
 }

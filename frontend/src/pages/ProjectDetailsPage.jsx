@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import {
   createTask,
+  deleteTask,
   deleteProject,
   getEmployees,
   getProject,
@@ -35,6 +36,8 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
   const [taskLoading, setTaskLoading] = useState(false);
   const [taskError, setTaskError] = useState("");
   const [statusUpdatingId, setStatusUpdatingId] = useState(null);
+  const [view, setView] = useState("list");
+  const [draggingId, setDraggingId] = useState(null);
 
   async function loadProject() {
     setLoading(true);
@@ -125,6 +128,24 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
     }
   }
 
+  async function handleDeleteTask(task) {
+    if (!window.confirm(`Delete “${task.title}”? This cannot be undone.`)) return;
+    setTaskError("");
+    try {
+      await deleteTask(task.id);
+      await loadTasks();
+    } catch (requestError) {
+      setTaskError(requestError.message);
+    }
+  }
+
+  async function handleDrop(status) {
+    if (!draggingId) return;
+    const task = tasks.find((item) => item.id === draggingId);
+    setDraggingId(null);
+    if (task && task.status !== status) await handleQuickStatus(task.id, status);
+  }
+
   return (
     <main>
       <button type="button" className="back-button" onClick={onBack}>
@@ -186,9 +207,10 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
           <section>
             <div className="section-header">
               <h2>Tasks</h2>
-              <button type="button" onClick={() => setShowTaskForm(true)}>
-                Create task
+              <div className="section-tools"><div className="view-switch"><button type="button" className={view === "list" ? "selected" : ""} onClick={() => setView("list")}>☷ List</button><button type="button" className={view === "board" ? "selected" : ""} onClick={() => setView("board")}>▦ Board</button></div><button type="button" className="primary-button" onClick={() => setShowTaskForm(true)}>
+                ＋ New task
               </button>
+              </div>
             </div>
 
             {showTaskForm && (
@@ -299,7 +321,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
             {!taskLoading && !taskError && tasks.length === 0 && (
               <p className="state-message">This project has no tasks yet.</p>
             )}
-            {!taskLoading && !taskError && tasks.length > 0 && (
+            {!taskLoading && !taskError && tasks.length > 0 && view === "list" && (
               <div className="task-list">
                 {tasks.map((task) => (
                   <article key={task.id} className="task-card">
@@ -332,11 +354,13 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                       >
                         Edit
                       </button>
+                      <button type="button" className="delete-task" aria-label={`Delete ${task.title}`} onClick={() => handleDeleteTask(task)}>×</button>
                     </div>
                   </article>
                 ))}
               </div>
             )}
+            {!taskLoading && !taskError && tasks.length > 0 && view === "board" && <div className="kanban-board">{["Todo", "In Progress", "Completed"].map((status) => <section key={status} className="kanban-column" onDragOver={(event) => event.preventDefault()} onDrop={() => handleDrop(status)}><header><span className={`column-dot dot-${status.toLowerCase().replace(" ", "-")}`} />{status}<span className="column-count">{tasks.filter((task) => task.status === status).length}</span></header>{tasks.filter((task) => task.status === status).map((task) => <article className={`kanban-card ${draggingId === task.id ? "is-dragging" : ""}`} key={task.id} draggable onDragStart={() => setDraggingId(task.id)} onDragEnd={() => setDraggingId(null)}><span className={`priority-badge priority-${task.priority.toLowerCase()}`}>{task.priority}</span><h3>{task.title}</h3><p>{task.description || "No description provided."}</p><footer><span className="task-assignee">{task.assignee_name ? task.assignee_name.split(" ").map((part) => part[0]).join("").slice(0, 2) : "—"}</span><button type="button" className="delete-task" aria-label={`Delete ${task.title}`} onClick={() => handleDeleteTask(task)}>×</button></footer></article>)}</section>)}</div>}
           </section>
         </>
       )}

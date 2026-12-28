@@ -63,6 +63,12 @@ def update_task(db: Session, task_id: int, data: TaskUpdate) -> Task:
     return task
 
 
+def delete_task(db: Session, task_id: int) -> None:
+    task = _get_task(db, task_id)
+    db.delete(task)
+    db.commit()
+
+
 def list_tasks(
     db: Session,
     project_id: int,

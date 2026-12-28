@@ -6,7 +6,13 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.schemas.task import TaskCreate, TaskRead, TaskUpdate
 from app.services import NotFoundError
-from app.services.task_service import create_task, get_task, list_tasks, update_task
+from app.services.task_service import (
+    create_task,
+    delete_task,
+    get_task,
+    list_tasks,
+    update_task,
+)
 
 
 router = APIRouter(tags=["tasks"])
@@ -70,5 +76,13 @@ def edit_task(
 ):
     try:
         return update_task(db, task_id, data)
+    except NotFoundError as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error))
+
+
+@router.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_task(task_id: int, db: Session = Depends(get_db)):
+    try:
+        delete_task(db, task_id)
     except NotFoundError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error))

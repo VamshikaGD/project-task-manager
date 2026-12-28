@@ -83,6 +83,10 @@ export function updateTask(taskId, data) {
   });
 }
 
+export function deleteTask(taskId) {
+  return request(`/tasks/${taskId}`, { method: "DELETE" });
+}
+
 export function getDashboard() {
   return request("/dashboard");
 }

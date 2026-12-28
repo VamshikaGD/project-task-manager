@@ -11,6 +11,7 @@ export default function ProjectListPage({ onOpenProject }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [search, setSearch] = useState("");
 
   async function loadProjects() {
     setLoading(true);
@@ -42,14 +43,16 @@ export default function ProjectListPage({ onOpenProject }) {
           <h1>Projects</h1>
         </div>
         <div className="header-actions">
-          <button type="button" onClick={loadProjects} disabled={loading}>
-            Refresh
+          <button className="button-quiet" type="button" onClick={loadProjects} disabled={loading} aria-label="Refresh projects">
+            ↻
           </button>
-          <button type="button" onClick={() => setShowCreateForm(true)}>
-            Create project
+          <button type="button" className="primary-button" onClick={() => setShowCreateForm(true)}>
+            <span>＋</span> New project
           </button>
         </div>
       </header>
+
+      <div className="project-toolbar"><label className="search-box"><span>⌕</span><input aria-label="Search projects" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search projects..." /></label><span className="result-count">{projects.filter((project) => `${project.name} ${project.description || ""}`.toLowerCase().includes(search.toLowerCase())).length} projects</span></div>
 
       {showCreateForm && (
         <section className="form-panel">
@@ -73,11 +76,12 @@ export default function ProjectListPage({ onOpenProject }) {
         <ErrorState message={error} onRetry={loadProjects} />
       )}
       {!loading && !error && projects.length === 0 && (
-        <p className="state-message">No projects have been created yet.</p>
+        <p className="state-message">No projects yet. Create your first project to get started.</p>
       )}
+      {!loading && !error && projects.length > 0 && projects.filter((project) => `${project.name} ${project.description || ""}`.toLowerCase().includes(search.toLowerCase())).length === 0 && <p className="state-message">No projects match “{search}”.</p>}
       {!loading && !error && projects.length > 0 && (
         <section className="project-grid" aria-label="Projects">
-          {projects.map((project) => (
+          {projects.filter((project) => `${project.name} ${project.description || ""}`.toLowerCase().includes(search.toLowerCase())).map((project) => (
             <ProjectCard
               key={project.id}
               project={project}

@@ -16,6 +16,9 @@ employees, filtering work, and viewing dashboard totals.
 - Create, list, view, update, and delete projects
 - Create tasks inside projects and assign them to employees
 - Update task details, assignee, priority, and status
+- Delete tasks with a confirmation prompt
+- Drag tasks between Todo, In Progress, and Completed on a Kanban board
+- Search projects and switch between task list and board views
 - Filter tasks by status or assignee
 - Search task titles and descriptions
 - Sort tasks by creation date or priority rank
@@ -163,6 +166,7 @@ All JSON request bodies use `Content-Type: application/json`.
 | GET | `/projects/{id}/tasks` | List/filter/search/sort tasks | 200 |
 | GET | `/tasks/{id}` | Get task | 200 |
 | PATCH | `/tasks/{id}` | Update task details/status | 200 |
+| DELETE | `/tasks/{id}` | Delete a task | 204 |
 | GET | `/dashboard` | Dashboard summary | 200 |
 
 ### Task query parameters
@@ -248,24 +252,26 @@ unknown IDs, duplicate employees, filtering, search, sorting, and deletion.
 - **Database constraints plus Pydantic validation** provide both API and
   database-level protection.
 
-## Screenshots
+## GitHub and VS Code workflow
 
-Add the final images to `screenshots/` and replace the example paths below.
+This workspace is connected to `https://github.com/VamshikaGD/project-task-manager.git`.
+Open the folder in VS Code with **File → Open Folder**, then use the integrated
+terminal for the backend and frontend commands above. To publish later changes:
 
-### Project list
+```powershell
+git add README.md backend frontend postman .gitignore
+git commit -m "Improve TaskFlow workspace and task board"
+git push origin main
+```
 
-![Project list example](screenshots/projects.png)
+The SQLite database, virtual environment, `node_modules`, and build output are
+ignored so local machine files are not uploaded to GitHub.
 
-### Project details and tasks
+## Current scope
 
-![Project details example](screenshots/project-details.png)
-
-### Dashboard
-
-![Dashboard example](screenshots/dashboard.png)
-
-### Postman collection run
-
-![Postman collection example](screenshots/postman.png)
-
-A short screen recording can also be added in this section.
+This version provides project and task management, employee assignment, a
+database-backed dashboard, project and task search/filtering, and a draggable
+task board. Authentication, role-based access, employee administration, task
+deadlines, notifications, comments, attachments, time tracking, and reports are
+not implemented in this version. The API is intended for local development and
+does not yet enforce user authentication.
