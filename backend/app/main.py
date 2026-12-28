@@ -2,7 +2,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.database import Base, engine
-from app.models import Employee, Project, Task
+from app.models import Employee as Employee
+from app.models import Project as Project
+from app.models import Task as Task
 from app.routers import employees, projects
 
 

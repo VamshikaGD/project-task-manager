@@ -1,5 +1,7 @@
 from app.database import Base, SessionLocal, engine
-from app.models import Employee, Project, Task
+from app.models import Employee as Employee
+from app.models import Project as Project
+from app.models import Task as Task
 from app.schemas.employee import EmployeeCreate
 from app.services.employee_service import seed_employees
 

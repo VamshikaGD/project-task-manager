@@ -18,6 +18,7 @@ def utc_now() -> datetime:
 
 @event.listens_for(engine, "connect")
 def enable_sqlite_foreign_keys(db_connection, _connection_record):
+    del _connection_record
     cursor = db_connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.close()
