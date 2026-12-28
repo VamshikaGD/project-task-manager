@@ -1,0 +1,602 @@
+{
+  "info": {
+    "_postman_id": "eb97a741-b1f5-4e68-a87a-d4a730710117",
+    "name": "Project & Task Management API",
+    "description": "Success flows and edge cases for the FastAPI backend.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Setup",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Returns 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Returns healthy status\", function () { pm.expect(pm.response.json().status).to.eql(\"ok\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create employee",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Employee\",\n  \"email\": \"{{employeeEmail}}\"\n}"
+            },
+            "url": "{{baseUrl}}/employees"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set(\"employeeEmail\", \"postman-\" + Date.now() + \"@example.com\");"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Returns 201\", function () { pm.response.to.have.status(201); });",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set(\"employeeId\", body.id);",
+                  "pm.test(\"Email is normalized\", function () { pm.expect(body.email).to.eql(pm.collectionVariables.get(\"employeeEmail\")); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create project",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Project\",\n  \"description\": \"Created by the Postman collection\"\n}"
+            },
+            "url": "{{baseUrl}}/projects"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Returns 201\", function () { pm.response.to.have.status(201); });",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set(\"projectId\", body.id);",
+                  "pm.test(\"Project name is correct\", function () { pm.expect(body.name).to.eql(\"Postman Project\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Success flows",
+      "item": [
+        {
+          "name": "List employees",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/employees"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Returns 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Returns an array\", function () { pm.expect(pm.response.json()).to.be.an(\"array\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "List projects",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/projects"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Returns 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Returns an array\", function () { pm.expect(pm.response.json()).to.be.an(\"array\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get project details with empty tasks",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/projects/{{projectId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Returns 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Tasks is an empty array\", function () { pm.expect(pm.response.json().tasks).to.eql([]); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create assigned high-priority task",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Postman task\",\n  \"description\": \"Search keyword\",\n  \"assignee_id\": {{employeeId}},\n  \"status\": \"Todo\",\n  \"priority\": \"High\"\n}"
+            },
+            "url": "{{baseUrl}}/projects/{{projectId}}/tasks"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Returns 201\", function () { pm.response.to.have.status(201); });",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set(\"taskId\", body.id);",
+                  "pm.test(\"Task is assigned\", function () { pm.expect(body.assignee_id).to.eql(Number(pm.collectionVariables.get(\"employeeId\"))); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create low-priority task",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Second task\",\n  \"description\": \"Unassigned task\",\n  \"status\": \"Todo\",\n  \"priority\": \"Low\"\n}"
+            },
+            "url": "{{baseUrl}}/projects/{{projectId}}/tasks"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Returns 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"Task is unassigned\", function () { pm.expect(pm.response.json().assignee_id).to.eql(null); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get project details with tasks",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/projects/{{projectId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Returns 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Project contains tasks\", function () { pm.expect(pm.response.json().tasks.length).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get task",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/tasks/{{taskId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Returns 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Returns task ID\", function () { pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get(\"taskId\"))); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update task status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Completed\"\n}"
+            },
+            "url": "{{baseUrl}}/tasks/{{taskId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Returns 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Status changed\", function () { pm.expect(pm.response.json().status).to.eql(\"Completed\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter tasks by status and employee",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/projects/{{projectId}}/tasks?status=Completed&assignee_id={{employeeId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Returns 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Filtered tasks match\", function () { pm.response.json().forEach(t => { pm.expect(t.status).to.eql(\"Completed\"); pm.expect(t.assignee_id).to.eql(Number(pm.collectionVariables.get(\"employeeId\"))); }); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search tasks",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/projects/{{projectId}}/tasks?search=keyword"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Returns 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Search result found\", function () { pm.expect(pm.response.json().length).to.be.above(0); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sort tasks by priority",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/projects/{{projectId}}/tasks?sort_by=priority&sort_order=desc"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Returns 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"High priority comes first\", function () { pm.expect(pm.response.json()[0].priority).to.eql(\"High\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update project",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Updated by Postman\"\n}"
+            },
+            "url": "{{baseUrl}}/projects/{{projectId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Returns 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Description updated\", function () { pm.expect(pm.response.json().description).to.eql(\"Updated by Postman\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dashboard",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dashboard"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Returns 200\", function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Dashboard has required fields\", function () { pm.expect(body).to.have.all.keys(\"total_projects\", \"total_tasks\", \"completed_tasks\", \"pending_tasks\", \"in_progress_tasks\", \"tasks_per_employee\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete project",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/projects/{{projectId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Returns 204\", function () { pm.response.to.have.status(204); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify deleted project",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/projects/{{projectId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Returns 404\", function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Edge cases",
+      "item": [
+        {
+          "name": "Blank project name",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"   \"\n}" },
+            "url": "{{baseUrl}}/projects"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test(\"Returns 422\", function () { pm.response.to.have.status(422); });"], "type": "text/javascript" } }]
+        },
+        {
+          "name": "Unknown project",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/projects/999999"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test(\"Returns 404\", function () { pm.response.to.have.status(404); });"], "type": "text/javascript" } }]
+        },
+        {
+          "name": "Duplicate employee",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Duplicate Employee\",\n  \"email\": \"{{employeeEmail}}\"\n}"
+            },
+            "url": "{{baseUrl}}/employees"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test(\"Returns 409\", function () { pm.response.to.have.status(409); });"], "type": "text/javascript" } }]
+        },
+        {
+          "name": "Blank employee name",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"   \",\n  \"email\": \"blank-name@example.com\"\n}"
+            },
+            "url": "{{baseUrl}}/employees"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test(\"Returns 422\", function () { pm.response.to.have.status(422); });"], "type": "text/javascript" } }]
+        },
+        {
+          "name": "Invalid employee email",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Invalid Email\",\n  \"email\": \"not-an-email\"\n}"
+            },
+            "url": "{{baseUrl}}/employees"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test(\"Returns 422\", function () { pm.response.to.have.status(422); });"], "type": "text/javascript" } }]
+        },
+        {
+          "name": "Create project for edge cases",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Edge Project\"\n}"
+            },
+            "url": "{{baseUrl}}/projects"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Returns 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"projectId\", pm.response.json().id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown employee on task",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Unknown assignee\",\n  \"assignee_id\": 999999\n}"
+            },
+            "url": "{{baseUrl}}/projects/{{projectId}}/tasks"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test(\"Returns 404\", function () { pm.response.to.have.status(404); });"], "type": "text/javascript" } }]
+        },
+        {
+          "name": "Invalid task status",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Invalid status\",\n  \"status\": \"Blocked\"\n}"
+            },
+            "url": "{{baseUrl}}/projects/{{projectId}}/tasks"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test(\"Returns 422\", function () { pm.response.to.have.status(422); });"], "type": "text/javascript" } }]
+        },
+        {
+          "name": "Invalid task priority",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Invalid priority\",\n  \"priority\": \"Urgent\"\n}"
+            },
+            "url": "{{baseUrl}}/projects/{{projectId}}/tasks"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test(\"Returns 422\", function () { pm.response.to.have.status(422); });"], "type": "text/javascript" } }]
+        },
+        {
+          "name": "Blank task title",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"   \"\n}"
+            },
+            "url": "{{baseUrl}}/projects/{{projectId}}/tasks"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test(\"Returns 422\", function () { pm.response.to.have.status(422); });"], "type": "text/javascript" } }]
+        },
+        {
+          "name": "Unknown task",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/tasks/999999"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test(\"Returns 404\", function () { pm.response.to.have.status(404); });"], "type": "text/javascript" } }]
+        },
+        {
+          "name": "Unknown project task list",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/projects/999999/tasks"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test(\"Returns 404\", function () { pm.response.to.have.status(404); });"], "type": "text/javascript" } }]
+        },
+        {
+          "name": "Invalid task status filter",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/projects/{{projectId}}/tasks?status=Blocked"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test(\"Returns 422\", function () { pm.response.to.have.status(422); });"], "type": "text/javascript" } }]
+        },
+        {
+          "name": "Delete edge project",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/projects/{{projectId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Returns 204\", function () { pm.response.to.have.status(204); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete unknown project",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/projects/999999"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test(\"Returns 404\", function () { pm.response.to.have.status(404); });"], "type": "text/javascript" } }]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:8000" },
+    { "key": "projectId", "value": "" },
+    { "key": "employeeId", "value": "" },
+    { "key": "taskId", "value": "" },
+    { "key": "employeeEmail", "value": "" }
+  ]
+}
