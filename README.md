@@ -1,0 +1,271 @@
+# Project & Task Management
+
+A small full-stack application for organizing projects, assigning tasks to
+employees, filtering work, and viewing dashboard totals.
+
+## Tech stack
+
+- Backend: Python, FastAPI, SQLAlchemy, Pydantic
+- Database: SQLite
+- Frontend: React, Vite, plain CSS, browser `fetch`
+- API testing: Postman and Newman
+- Version control: Git and GitHub
+
+## Features
+
+- Create, list, view, update, and delete projects
+- Create tasks inside projects and assign them to employees
+- Update task details, assignee, priority, and status
+- Filter tasks by status or assignee
+- Search task titles and descriptions
+- Sort tasks by creation date or priority rank
+- View project and task totals, status counts, and employee distribution
+- Loading, error, empty, and validation states in the UI
+
+## Project structure
+
+```text
+pd_task1/
+|-- backend/
+|   |-- app/
+|   |   |-- main.py              # FastAPI app and CORS setup
+|   |   |-- database.py          # SQLite engine and session
+|   |   |-- models/              # SQLAlchemy tables
+|   |   |-- schemas/             # Pydantic request/response models
+|   |   |-- routers/             # HTTP routes
+|   |   |-- services/            # Business logic and database queries
+|   |   `-- seed.py              # Seed employee script
+|   `-- requirements.txt
+|-- frontend/
+|   |-- src/
+|   |   |-- api/                 # Fetch API client
+|   |   |-- components/          # Reusable UI components
+|   |   |-- pages/               # Projects, details, dashboard
+|   |   |-- App.jsx              # Hash navigation
+|   |   `-- styles.css
+|   |-- package.json
+|   `-- vite.config.js
+|-- postman/
+|   |-- Project_Task_Management.postman_collection.json
+|   `-- Project_Task_Management.postman_environment.json
+`-- README.md
+```
+
+## Setup
+
+### Requirements
+
+- Python 3.13 or newer
+- Node.js 20 or newer
+- npm
+
+### Backend
+
+```powershell
+cd backend
+py -3.13 -m pip install -r requirements.txt
+py -3.13 -m app.seed
+py -3.13 -m uvicorn app.main:app --reload
+```
+
+The API runs at `http://127.0.0.1:8000`.
+Interactive documentation is available at `http://127.0.0.1:8000/docs`.
+
+The SQLite database is created as `backend/task_management.db`. The database
+file is ignored by Git.
+
+### Frontend
+
+In a second terminal:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://127.0.0.1:5173`.
+
+The backend allows the Vite development origins at both
+`http://localhost:5173` and `http://127.0.0.1:5173`.
+
+### Production frontend build
+
+```powershell
+cd frontend
+npm run build
+```
+
+The static build is written to `frontend/dist`.
+
+## Database design
+
+```mermaid
+erDiagram
+    EMPLOYEES {
+        INTEGER id PK
+        TEXT name
+        TEXT email UK
+    }
+
+    PROJECTS {
+        INTEGER id PK
+        TEXT name
+        TEXT description
+        DATETIME created_at
+    }
+
+    TASKS {
+        INTEGER id PK
+        INTEGER project_id FK
+        INTEGER assignee_id FK
+        TEXT title
+        TEXT description
+        TEXT status
+        TEXT priority
+        DATETIME created_at
+        DATETIME updated_at
+    }
+
+    PROJECTS ||--o{ TASKS : contains
+    EMPLOYEES ||--o{ TASKS : assigned
+```
+
+### Relationships and constraints
+
+- A project has many tasks.
+- An employee can have many tasks.
+- A task belongs to one project.
+- A task may have no assignee.
+- Deleting a project deletes its tasks through `ON DELETE CASCADE`.
+- Employee deletion is intentionally out of scope.
+- SQLite foreign keys are enabled with `PRAGMA foreign_keys=ON`.
+- Status values are `Todo`, `In Progress`, and `Completed`.
+- Priority values are `Low`, `Medium`, and `High`.
+- Database check constraints and Pydantic validation enforce status and priority.
+- Timestamps are created in UTC and returned with a `Z` suffix.
+
+## API details
+
+All JSON request bodies use `Content-Type: application/json`.
+
+| Method | Endpoint | Description | Success |
+| --- | --- | --- | --- |
+| GET | `/health` | Health check | 200 |
+| GET | `/projects` | List projects | 200 |
+| POST | `/projects` | Create project | 201 |
+| GET | `/projects/{id}` | Project details and tasks | 200 |
+| PATCH | `/projects/{id}` | Update project | 200 |
+| DELETE | `/projects/{id}` | Delete project and tasks | 204 |
+| GET | `/employees` | List employees | 200 |
+| POST | `/employees` | Add employee | 201 |
+| POST | `/projects/{id}/tasks` | Create task | 201 |
+| GET | `/projects/{id}/tasks` | List/filter/search/sort tasks | 200 |
+| GET | `/tasks/{id}` | Get task | 200 |
+| PATCH | `/tasks/{id}` | Update task details/status | 200 |
+| GET | `/dashboard` | Dashboard summary | 200 |
+
+### Task query parameters
+
+`GET /projects/{id}/tasks` accepts:
+
+- `status=Todo|In Progress|Completed`
+- `assignee_id=<employee id>`
+- `search=<text>`
+- `sort_by=created_at|priority`
+- `sort_order=asc|desc`
+
+Examples:
+
+```text
+GET /projects/1/tasks?status=Todo&assignee_id=2
+GET /projects/1/tasks?search=website&sort_by=priority&sort_order=desc
+```
+
+Priority sorting uses rank order: High, Medium, Low.
+
+### Request examples
+
+Create a project:
+
+```json
+{
+  "name": "Website Redesign",
+  "description": "Refresh the public website"
+}
+```
+
+Create a task:
+
+```json
+{
+  "title": "Prepare wireframes",
+  "description": "Create desktop and mobile layouts",
+  "assignee_id": 1,
+  "status": "Todo",
+  "priority": "High"
+}
+```
+
+### Status codes
+
+- `200` - Successful read/update
+- `201` - Resource created
+- `204` - Resource deleted
+- `404` - Project, employee, or task not found
+- `409` - Duplicate employee email
+- `422` - Invalid request data
+
+## Postman testing
+
+Import both files in `postman/` into Postman and select the local environment.
+The collection creates a unique employee email for safe reruns.
+
+Run from the command line with Newman:
+
+```powershell
+npx --yes newman run postman\Project_Task_Management.postman_collection.json -e postman\Project_Task_Management.postman_environment.json
+```
+
+The collection contains success flows and edge cases for validation,
+unknown IDs, duplicate employees, filtering, search, sorting, and deletion.
+
+## Design decisions
+
+- **FastAPI** provides simple typed APIs and generated OpenAPI documentation.
+- **SQLAlchemy** keeps table relationships and foreign keys explicit.
+- **SQLite** requires no separate database server, which is suitable for this
+  junior assessment and local development.
+- **Pydantic** validates input before it reaches business logic.
+- **Routers/services split** keeps HTTP concerns separate from database logic.
+- **Simple functions** are used instead of classes because the application does
+  not need class state or complex inheritance.
+- **React with plain CSS** keeps the frontend easy to explain and modify.
+- **Hash navigation** avoids a routing dependency while supporting project
+  details and dashboard URLs.
+- **One task PATCH endpoint** handles details, assignee, status, and priority.
+- **UTC timestamps** make the stored time convention unambiguous.
+- **Database constraints plus Pydantic validation** provide both API and
+  database-level protection.
+
+## Screenshots
+
+Add the final images to `screenshots/` and replace the example paths below.
+
+### Project list
+
+![Project list example](screenshots/projects.png)
+
+### Project details and tasks
+
+![Project details example](screenshots/project-details.png)
+
+### Dashboard
+
+![Dashboard example](screenshots/dashboard.png)
+
+### Postman collection run
+
+![Postman collection example](screenshots/postman.png)
+
+A short screen recording can also be added in this section.
