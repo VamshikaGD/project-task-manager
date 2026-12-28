@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.database import Base, engine
+from app.database import Base, engine, upgrade_sqlite_schema
 from app.models import Employee as Employee
 from app.models import Project as Project
 from app.models import Task as Task
@@ -9,6 +9,7 @@ from app.routers import dashboard, employees, projects, tasks
 
 
 Base.metadata.create_all(bind=engine)
+upgrade_sqlite_schema()
 
 app = FastAPI(title="Project & Task Management API")
 

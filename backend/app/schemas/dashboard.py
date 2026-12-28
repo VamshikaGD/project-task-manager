@@ -5,6 +5,9 @@ class EmployeeTaskCount(BaseModel):
     employee_id: int
     employee_name: str
     task_count: int
+    open_tasks: int = 0
+    completed_tasks: int = 0
+    overdue_tasks: int = 0
 
 
 class DashboardRead(BaseModel):

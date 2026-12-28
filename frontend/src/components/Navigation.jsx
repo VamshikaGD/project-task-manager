@@ -21,6 +21,7 @@ export default function Navigation({ activePage }) {
       >
         Dashboard
       </a>
+      <a href="#/calendar" className={activePage === "calendar" ? "active" : ""} aria-current={activePage === "calendar" ? "page" : undefined}>Calendar</a>
     </nav>
       <div className="sidebar-foot"><span className="online-dot" /> All systems operational</div>
       <div className="profile-chip"><span className="avatar">JD</span><span><strong>Jordan Davis</strong><small>Workspace admin</small></span><span className="profile-more">···</span></div>

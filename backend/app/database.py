@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 
@@ -26,6 +26,14 @@ def enable_sqlite_foreign_keys(db_connection, _connection_record):
 
 class Base(DeclarativeBase):
     pass
+
+
+def upgrade_sqlite_schema() -> None:
+    """Additive schema updates for existing local SQLite databases."""
+    with engine.begin() as connection:
+        columns = {column["name"] for column in inspect(connection).get_columns("tasks")}
+        if "due_date" not in columns:
+            connection.execute(text("ALTER TABLE tasks ADD COLUMN due_date DATE"))
 
 
 def get_db():

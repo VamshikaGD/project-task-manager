@@ -19,6 +19,9 @@ employees, filtering work, and viewing dashboard totals.
 - Delete tasks with a confirmation prompt
 - Drag tasks between Todo, In Progress, and Completed on a Kanban board
 - Search projects and switch between task list and board views
+- Set task due dates and view deadlines in day, week, or month calendar modes
+- Review a task activity timeline for creation, assignment, status, and detail changes
+- Compare employee open, completed, and overdue task counts with workload indicators
 - Filter tasks by status or assignee
 - Search task titles and descriptions
 - Sort tasks by creation date or priority rank
@@ -126,12 +129,21 @@ erDiagram
         TEXT description
         TEXT status
         TEXT priority
+        DATE due_date
         DATETIME created_at
         DATETIME updated_at
+    }
+    TASK_ACTIVITIES {
+        INTEGER id PK
+        INTEGER task_id FK
+        TEXT action
+        TEXT details
+        DATETIME created_at
     }
 
     PROJECTS ||--o{ TASKS : contains
     EMPLOYEES ||--o{ TASKS : assigned
+    TASKS ||--o{ TASK_ACTIVITIES : records
 ```
 
 ### Relationships and constraints
@@ -168,6 +180,8 @@ All JSON request bodies use `Content-Type: application/json`.
 | PATCH | `/tasks/{id}` | Update task details/status | 200 |
 | DELETE | `/tasks/{id}` | Delete a task | 204 |
 | GET | `/dashboard` | Dashboard summary | 200 |
+| GET | `/tasks/calendar?from=YYYY-MM-DD&to=YYYY-MM-DD` | Tasks with due dates in a range | 200 |
+| GET | `/tasks/{id}/activity` | Task activity timeline | 200 |
 
 ### Task query parameters
 
@@ -176,7 +190,7 @@ All JSON request bodies use `Content-Type: application/json`.
 - `status=Todo|In Progress|Completed`
 - `assignee_id=<employee id>`
 - `search=<text>`
-- `sort_by=created_at|priority`
+- `sort_by=created_at|priority|due_date`
 - `sort_order=asc|desc`
 
 Examples:
@@ -270,8 +284,13 @@ ignored so local machine files are not uploaded to GitHub.
 ## Current scope
 
 This version provides project and task management, employee assignment, a
-database-backed dashboard, project and task search/filtering, and a draggable
-task board. Authentication, role-based access, employee administration, task
-deadlines, notifications, comments, attachments, time tracking, and reports are
-not implemented in this version. The API is intended for local development and
-does not yet enforce user authentication.
+database-backed dashboard, project and task search/filtering, a draggable task
+board, employee workload indicators, due date calendar, and task activity
+history. Authentication, role-based access, full employee administration,
+notifications, comments, attachments, time tracking, and reports are not yet
+implemented. The API is intended for local development and does not yet enforce
+user authentication.
+
+Existing SQLite databases are upgraded additively at startup to add task due
+dates and the task activity table. Existing tasks remain available and begin
+with no due date.

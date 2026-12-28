@@ -7,6 +7,7 @@ import {
   getEmployees,
   getProject,
   getProjectTasks,
+  getTaskActivity,
   updateProject,
   updateTask,
 } from "../api/client";
@@ -38,6 +39,8 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
   const [statusUpdatingId, setStatusUpdatingId] = useState(null);
   const [view, setView] = useState("list");
   const [draggingId, setDraggingId] = useState(null);
+  const [expandedTimelineId, setExpandedTimelineId] = useState(null);
+  const [activityByTask, setActivityByTask] = useState({});
 
   async function loadProject() {
     setLoading(true);
@@ -144,6 +147,22 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
     const task = tasks.find((item) => item.id === draggingId);
     setDraggingId(null);
     if (task && task.status !== status) await handleQuickStatus(task.id, status);
+  }
+
+  async function toggleTimeline(taskId) {
+    if (expandedTimelineId === taskId) {
+      setExpandedTimelineId(null);
+      return;
+    }
+    setExpandedTimelineId(taskId);
+    if (!activityByTask[taskId]) {
+      try {
+        const activity = await getTaskActivity(taskId);
+        setActivityByTask((current) => ({ ...current, [taskId]: activity }));
+      } catch (requestError) {
+        setTaskError(requestError.message);
+      }
+    }
   }
 
   return (
@@ -308,6 +327,8 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                 >
                   <option value="created_at:desc">Newest first</option>
                   <option value="created_at:asc">Oldest first</option>
+                  <option value="due_date:asc">Deadline: soonest</option>
+                  <option value="due_date:desc">Deadline: latest</option>
                   <option value="priority:desc">Priority: high to low</option>
                   <option value="priority:asc">Priority: low to high</option>
                 </select>
@@ -328,6 +349,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                     <div>
                       <h3>{task.title}</h3>
                       <p>{task.description || "No description provided."}</p>
+                      {task.due_date && <span className="due-date">◷ Due {new Date(`${task.due_date}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>}
                       <span
                         className={`priority-badge priority-${task.priority.toLowerCase()}`}
                       >
@@ -354,13 +376,15 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                       >
                         Edit
                       </button>
+                      <button type="button" onClick={() => toggleTimeline(task.id)}>{expandedTimelineId === task.id ? "Hide history" : "History"}</button>
                       <button type="button" className="delete-task" aria-label={`Delete ${task.title}`} onClick={() => handleDeleteTask(task)}>×</button>
                     </div>
+                    {expandedTimelineId === task.id && <div className="task-timeline">{!activityByTask[task.id] ? <span>Loading activity…</span> : activityByTask[task.id].length === 0 ? <span>No activity recorded yet.</span> : activityByTask[task.id].map((item) => <div className="timeline-entry" key={item.id}><span className="timeline-dot"/><div><strong>{item.details}</strong><time>{new Date(item.created_at).toLocaleString()}</time></div></div>)}</div>}
                   </article>
                 ))}
               </div>
             )}
-            {!taskLoading && !taskError && tasks.length > 0 && view === "board" && <div className="kanban-board">{["Todo", "In Progress", "Completed"].map((status) => <section key={status} className="kanban-column" onDragOver={(event) => event.preventDefault()} onDrop={() => handleDrop(status)}><header><span className={`column-dot dot-${status.toLowerCase().replace(" ", "-")}`} />{status}<span className="column-count">{tasks.filter((task) => task.status === status).length}</span></header>{tasks.filter((task) => task.status === status).map((task) => <article className={`kanban-card ${draggingId === task.id ? "is-dragging" : ""}`} key={task.id} draggable onDragStart={() => setDraggingId(task.id)} onDragEnd={() => setDraggingId(null)}><span className={`priority-badge priority-${task.priority.toLowerCase()}`}>{task.priority}</span><h3>{task.title}</h3><p>{task.description || "No description provided."}</p><footer><span className="task-assignee">{task.assignee_name ? task.assignee_name.split(" ").map((part) => part[0]).join("").slice(0, 2) : "—"}</span><button type="button" className="delete-task" aria-label={`Delete ${task.title}`} onClick={() => handleDeleteTask(task)}>×</button></footer></article>)}</section>)}</div>}
+            {!taskLoading && !taskError && tasks.length > 0 && view === "board" && <div className="kanban-board">{["Todo", "In Progress", "Completed"].map((status) => <section key={status} className="kanban-column" onDragOver={(event) => event.preventDefault()} onDrop={() => handleDrop(status)}><header><span className={`column-dot dot-${status.toLowerCase().replace(" ", "-")}`} />{status}<span className="column-count">{tasks.filter((task) => task.status === status).length}</span></header>{tasks.filter((task) => task.status === status).map((task) => <article className={`kanban-card ${draggingId === task.id ? "is-dragging" : ""}`} key={task.id} draggable onDragStart={() => setDraggingId(task.id)} onDragEnd={() => setDraggingId(null)}><span className={`priority-badge priority-${task.priority.toLowerCase()}`}>{task.priority}</span><h3>{task.title}</h3><p>{task.description || "No description provided."}</p>{task.due_date && <small className="due-date">◷ {new Date(`${task.due_date}T00:00:00`).toLocaleDateString()}</small>}<footer><span className="task-assignee">{task.assignee_name ? task.assignee_name.split(" ").map((part) => part[0]).join("").slice(0, 2) : "—"}</span><button type="button" className="delete-task" aria-label={`Delete ${task.title}`} onClick={() => handleDeleteTask(task)}>×</button></footer></article>)}</section>)}</div>}
           </section>
         </>
       )}

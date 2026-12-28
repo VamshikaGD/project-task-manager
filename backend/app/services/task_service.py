@@ -1,7 +1,9 @@
+from datetime import date
+
 from sqlalchemy import case, or_
 from sqlalchemy.orm import Session
 
-from app.models import Employee, Project, Task
+from app.models import Employee, Project, Task, TaskActivity
 from app.schemas.task import TaskCreate, TaskUpdate
 from app.services.errors import NotFoundError
 
@@ -39,10 +41,12 @@ def create_task(db: Session, project_id: int, data: TaskCreate) -> Task:
         description=data.description,
         status=data.status,
         priority=data.priority,
+        due_date=data.due_date,
     )
     db.add(task)
     db.commit()
     db.refresh(task)
+    _record_activity(db, task.id, "created", "Task created")
     return task
 
 
@@ -56,11 +60,49 @@ def update_task(db: Session, task_id: int, data: TaskUpdate) -> Task:
     if "assignee_id" in values and values["assignee_id"] is not None:
         _get_employee(db, values["assignee_id"])
 
+    changes = []
     for field, value in values.items():
+        previous = getattr(task, field)
+        if previous != value:
+            if field == "status":
+                changes.append(("status", f"Status changed from {previous} to {value}"))
+            elif field == "assignee_id":
+                old_name = task.assignee.name if task.assignee else "Unassigned"
+                new_employee = _get_employee(db, value) if value is not None else None
+                new_name = new_employee.name if new_employee else "Unassigned"
+                changes.append(("assignment", f"Assignee changed from {old_name} to {new_name}"))
+            else:
+                changes.append(("updated", f"{field.replace('_', ' ').capitalize()} updated"))
         setattr(task, field, value)
     db.commit()
     db.refresh(task)
+    for action, details in changes:
+        _record_activity(db, task.id, action, details)
     return task
+
+
+def _record_activity(db: Session, task_id: int, action: str, details: str) -> None:
+    db.add(TaskActivity(task_id=task_id, action=action, details=details))
+    db.commit()
+
+
+def list_task_activity(db: Session, task_id: int) -> list[TaskActivity]:
+    _get_task(db, task_id)
+    return (
+        db.query(TaskActivity)
+        .filter(TaskActivity.task_id == task_id)
+        .order_by(TaskActivity.created_at.desc(), TaskActivity.id.desc())
+        .all()
+    )
+
+
+def list_calendar_tasks(db: Session, from_date: date, to_date: date) -> list[Task]:
+    return (
+        db.query(Task)
+        .filter(Task.due_date.is_not(None), Task.due_date >= from_date, Task.due_date <= to_date)
+        .order_by(Task.due_date.asc(), Task.priority.asc())
+        .all()
+    )
 
 
 def delete_task(db: Session, task_id: int) -> None:
@@ -99,6 +141,8 @@ def list_tasks(
             value=Task.priority,
         )
         order_column = priority_rank
+    elif sort_by == "due_date":
+        order_column = Task.due_date
     else:
         order_column = Task.created_at
 

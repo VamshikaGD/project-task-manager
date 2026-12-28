@@ -1,4 +1,6 @@
-from sqlalchemy import func
+from datetime import date
+
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.models import Employee, Project, Task
@@ -18,6 +20,17 @@ def get_dashboard(db: Session) -> DashboardRead:
             Employee.id,
             Employee.name,
             func.count(Task.id).label("task_count"),
+            func.sum(case((Task.status != "Completed", 1), else_=0)).label("open_tasks"),
+            func.sum(case((Task.status == "Completed", 1), else_=0)).label("completed_tasks"),
+            func.sum(
+                case(
+                    (
+                        (Task.due_date < date.today()) & (Task.status != "Completed"),
+                        1,
+                    ),
+                    else_=0,
+                )
+            ).label("overdue_tasks"),
         )
         .outerjoin(Task, Task.assignee_id == Employee.id)
         .group_by(Employee.id, Employee.name)
@@ -36,7 +49,17 @@ def get_dashboard(db: Session) -> DashboardRead:
                 employee_id=employee_id,
                 employee_name=name,
                 task_count=task_count,
+                open_tasks=open_tasks or 0,
+                completed_tasks=completed_tasks or 0,
+                overdue_tasks=overdue_tasks or 0,
             )
-            for employee_id, name, task_count in employee_counts
+            for (
+                employee_id,
+                name,
+                task_count,
+                open_tasks,
+                completed_tasks,
+                overdue_tasks,
+            ) in employee_counts
         ],
     )

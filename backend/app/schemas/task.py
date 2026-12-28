@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, field_validator
@@ -14,6 +14,7 @@ class TaskCreate(BaseModel):
     assignee_id: int | None = None
     status: TaskStatus = "Todo"
     priority: TaskPriority = "Medium"
+    due_date: date | None = None
 
     @field_validator("title")
     @classmethod
@@ -32,6 +33,7 @@ class TaskUpdate(BaseModel):
     assignee_id: int | None = None
     status: TaskStatus | None = None
     priority: TaskPriority | None = None
+    due_date: date | None = None
 
     @field_validator("title")
     @classmethod
@@ -63,10 +65,26 @@ class TaskRead(BaseModel):
     description: str | None
     status: TaskStatus
     priority: TaskPriority
+    due_date: date | None
     created_at: datetime
     updated_at: datetime
 
     @field_validator("created_at", "updated_at")
     @classmethod
     def make_timestamps_utc(cls, value: datetime) -> datetime:
+        return value.replace(tzinfo=timezone.utc)
+
+
+class TaskActivityRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    task_id: int
+    action: str
+    details: str
+    created_at: datetime
+
+    @field_validator("created_at")
+    @classmethod
+    def make_activity_timestamp_utc(cls, value: datetime) -> datetime:
         return value.replace(tzinfo=timezone.utc)

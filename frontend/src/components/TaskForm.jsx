@@ -15,6 +15,7 @@ export default function TaskForm({
   );
   const [status, setStatus] = useState(initialTask?.status || "Todo");
   const [priority, setPriority] = useState(initialTask?.priority || "Medium");
+  const [dueDate, setDueDate] = useState(initialTask?.due_date || "");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -34,6 +35,7 @@ export default function TaskForm({
         assignee_id: assigneeId ? Number(assigneeId) : null,
         status,
         priority,
+        due_date: dueDate || null,
       });
     } catch (requestError) {
       setError(requestError.message);
@@ -100,6 +102,10 @@ export default function TaskForm({
             <option value="Medium">Medium</option>
             <option value="High">High</option>
           </select>
+        </label>
+        <label>
+          Due date
+          <input type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} disabled={saving} />
         </label>
       </div>
       {error && (

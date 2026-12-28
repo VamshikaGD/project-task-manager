@@ -90,3 +90,12 @@ export function deleteTask(taskId) {
 export function getDashboard() {
   return request("/dashboard");
 }
+
+export function getTaskActivity(taskId) {
+  return request(`/tasks/${taskId}/activity`);
+}
+
+export function getCalendarTasks(fromDate, toDate) {
+  const params = new URLSearchParams({ from: fromDate, to: toDate });
+  return request(`/tasks/calendar?${params}`);
+}
