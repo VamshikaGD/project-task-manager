@@ -5,7 +5,7 @@ from app.database import Base, engine
 from app.models import Employee as Employee
 from app.models import Project as Project
 from app.models import Task as Task
-from app.routers import employees, projects
+from app.routers import employees, projects, tasks
 
 
 Base.metadata.create_all(bind=engine)
@@ -22,6 +22,7 @@ app.add_middleware(
 
 app.include_router(projects.router)
 app.include_router(employees.router)
+app.include_router(tasks.router)
 
 
 @app.get("/health")

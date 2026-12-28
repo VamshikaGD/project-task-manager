@@ -5,7 +5,7 @@ from app.schemas.project import (
     ProjectRead,
     ProjectUpdate,
 )
-from app.schemas.task import TaskRead
+from app.schemas.task import TaskCreate, TaskRead, TaskUpdate
 
 __all__ = [
     "EmployeeCreate",
@@ -14,5 +14,7 @@ __all__ = [
     "ProjectDetail",
     "ProjectRead",
     "ProjectUpdate",
+    "TaskCreate",
     "TaskRead",
+    "TaskUpdate",
 ]

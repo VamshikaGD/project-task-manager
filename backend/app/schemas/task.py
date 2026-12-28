@@ -1,6 +1,56 @@
 from datetime import datetime, timezone
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, field_validator
+
+
+TaskStatus = Literal["Todo", "In Progress", "Completed"]
+TaskPriority = Literal["Low", "Medium", "High"]
+
+
+class TaskCreate(BaseModel):
+    title: str
+    description: str | None = None
+    assignee_id: int | None = None
+    status: TaskStatus = "Todo"
+    priority: TaskPriority = "Medium"
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("title cannot be blank")
+        if len(value) > 150:
+            raise ValueError("title cannot exceed 150 characters")
+        return value
+
+
+class TaskUpdate(BaseModel):
+    title: str | None = None
+    description: str | None = None
+    assignee_id: int | None = None
+    status: TaskStatus | None = None
+    priority: TaskPriority | None = None
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, value: str | None) -> str | None:
+        if value is None:
+            raise ValueError("title cannot be null")
+        value = value.strip()
+        if not value:
+            raise ValueError("title cannot be blank")
+        if len(value) > 150:
+            raise ValueError("title cannot exceed 150 characters")
+        return value
+
+    @field_validator("status", "priority", mode="before")
+    @classmethod
+    def reject_null_enum(cls, value: str | None) -> str:
+        if value is None:
+            raise ValueError("status and priority cannot be null")
+        return value
 
 
 class TaskRead(BaseModel):
@@ -11,8 +61,8 @@ class TaskRead(BaseModel):
     assignee_id: int | None
     title: str
     description: str | None
-    status: str
-    priority: str
+    status: TaskStatus
+    priority: TaskPriority
     created_at: datetime
     updated_at: datetime
 
