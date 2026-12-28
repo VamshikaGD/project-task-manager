@@ -1,3 +1,3 @@
-from app.routers import employees, projects, tasks
+from app.routers import dashboard, employees, projects, tasks
 
-__all__ = ["employees", "projects", "tasks"]
+__all__ = ["dashboard", "employees", "projects", "tasks"]

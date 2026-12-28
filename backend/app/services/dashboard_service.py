@@ -1,0 +1,42 @@
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.models import Employee, Project, Task
+from app.schemas.dashboard import DashboardRead, EmployeeTaskCount
+
+
+def get_dashboard(db: Session) -> DashboardRead:
+    total_projects = db.query(func.count(Project.id)).scalar() or 0
+    total_tasks = db.query(func.count(Task.id)).scalar() or 0
+
+    status_counts = dict(
+        db.query(Task.status, func.count(Task.id)).group_by(Task.status).all()
+    )
+
+    employee_counts = (
+        db.query(
+            Employee.id,
+            Employee.name,
+            func.count(Task.id).label("task_count"),
+        )
+        .outerjoin(Task, Task.assignee_id == Employee.id)
+        .group_by(Employee.id, Employee.name)
+        .order_by(Employee.name.asc())
+        .all()
+    )
+
+    return DashboardRead(
+        total_projects=total_projects,
+        total_tasks=total_tasks,
+        completed_tasks=status_counts.get("Completed", 0),
+        pending_tasks=status_counts.get("Todo", 0),
+        in_progress_tasks=status_counts.get("In Progress", 0),
+        tasks_per_employee=[
+            EmployeeTaskCount(
+                employee_id=employee_id,
+                employee_name=name,
+                task_count=task_count,
+            )
+            for employee_id, name, task_count in employee_counts
+        ],
+    )
