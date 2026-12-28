@@ -23,6 +23,35 @@ TaskFlow is a React and FastAPI project management app with role-aware admin and
 - Authentication: email text plus password lookup with HS256 JWTs in HttpOnly cookies
 - API workflow: Postman; automated checks: pytest
 
+## Run the complete app with Docker
+
+Install Docker Desktop, then from the project root run:
+
+```powershell
+docker compose up --build
+```
+
+Open `http://localhost:5173`. The API is available at
+`http://localhost:8000`, and its documentation is at
+`http://localhost:8000/docs`.
+
+The Compose stack starts PostgreSQL, the FastAPI backend, and the production
+frontend build. Backend uploads and PostgreSQL data are stored in Docker
+volumes. To replace the development JWT secret, set it in a root `.env` file:
+
+```dotenv
+JWT_SECRET_KEY=replace-with-a-long-random-secret
+```
+
+To create demo accounts in the Docker backend:
+
+```powershell
+docker compose exec backend python -m app.seed
+```
+
+Stop the stack with `docker compose down`. Add `-v` only when you also want to
+delete the PostgreSQL and uploads volumes.
+
 ## Start with PostgreSQL on Windows
 
 Install Python 3.13+, Node.js 20+, Git, and Docker Desktop. From the project root, start PostgreSQL and create the backend environment file:
