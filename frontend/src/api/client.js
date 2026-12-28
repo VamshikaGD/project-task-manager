@@ -53,3 +53,36 @@ export function deleteProject(projectId) {
     method: "DELETE",
   });
 }
+
+export function getEmployees() {
+  return request("/employees");
+}
+
+export function getProjectTasks(projectId, filters = {}) {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== "" && value !== null && value !== undefined) {
+      params.set(key, value);
+    }
+  });
+  const query = params.toString();
+  return request(`/projects/${projectId}/tasks${query ? `?${query}` : ""}`);
+}
+
+export function createTask(projectId, data) {
+  return request(`/projects/${projectId}/tasks`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export function updateTask(taskId, data) {
+  return request(`/tasks/${taskId}`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  });
+}
+
+export function getDashboard() {
+  return request("/dashboard");
+}

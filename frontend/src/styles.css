@@ -34,6 +34,29 @@ button:disabled {
   padding: 32px 20px 64px;
 }
 
+.navigation {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 28px;
+  padding: 8px;
+  background: white;
+  border: 1px solid #dbe3ea;
+  border-radius: 8px;
+}
+
+.navigation a {
+  padding: 8px 14px;
+  color: #475569;
+  border-radius: 6px;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.navigation a.active {
+  background: #2563eb;
+  color: white;
+}
+
 .page-header {
   display: flex;
   align-items: center;
@@ -161,11 +184,124 @@ button:disabled {
   gap: 12px;
 }
 
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.task-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+  padding: 16px;
+  background: white;
+  border: 1px solid #dbe3ea;
+  border-radius: 8px;
+}
+
+.task-controls label,
+.task-form label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.task-controls input,
+.task-controls select,
+.task-form input,
+.task-form textarea,
+.task-form select {
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  padding: 9px;
+  font: inherit;
+}
+
+.task-form {
+  display: grid;
+  gap: 14px;
+  max-width: 760px;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
 .task-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+}
+
+.task-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.priority-badge {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.priority-high {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.priority-medium {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.priority-low {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 14px;
+}
+
+.dashboard-grid article,
+.employee-list article {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  background: white;
+  border: 1px solid #dbe3ea;
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.dashboard-grid article {
+  flex-direction: column;
+}
+
+.dashboard-grid strong {
+  font-size: 2rem;
+}
+
+.employee-section {
+  margin-top: 28px;
+}
+
+.employee-list {
+  display: grid;
+  gap: 10px;
 }
 
 .status {

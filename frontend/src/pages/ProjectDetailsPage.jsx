@@ -1,9 +1,18 @@
 import { useEffect, useState } from "react";
 
-import { deleteProject, getProject, updateProject } from "../api/client";
+import {
+  createTask,
+  deleteProject,
+  getEmployees,
+  getProject,
+  getProjectTasks,
+  updateProject,
+  updateTask,
+} from "../api/client";
 import ErrorState from "../components/ErrorState";
 import LoadingState from "../components/LoadingState";
 import ProjectForm from "../components/ProjectForm";
+import TaskForm from "../components/TaskForm";
 
 export default function ProjectDetailsPage({ projectId, onBack }) {
   const [project, setProject] = useState(null);
@@ -12,6 +21,20 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
   const [editing, setEditing] = useState(false);
   const [actionError, setActionError] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [employees, setEmployees] = useState([]);
+  const [showTaskForm, setShowTaskForm] = useState(false);
+  const [editingTask, setEditingTask] = useState(null);
+  const [filters, setFilters] = useState({
+    status: "",
+    assignee_id: "",
+    search: "",
+    sort_by: "created_at",
+    sort_order: "desc",
+  });
+  const [tasks, setTasks] = useState([]);
+  const [taskLoading, setTaskLoading] = useState(false);
+  const [taskError, setTaskError] = useState("");
+  const [statusUpdatingId, setStatusUpdatingId] = useState(null);
 
   async function loadProject() {
     setLoading(true);
@@ -25,8 +48,24 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
     }
   }
 
+  async function loadTasks(nextFilters = filters) {
+    setTaskLoading(true);
+    setTaskError("");
+    try {
+      setTasks(await getProjectTasks(projectId, nextFilters));
+    } catch (requestError) {
+      setTaskError(requestError.message);
+    } finally {
+      setTaskLoading(false);
+    }
+  }
+
   useEffect(() => {
     loadProject();
+    getEmployees().then(setEmployees).catch((requestError) => {
+      setActionError(requestError.message);
+    });
+    loadTasks();
   }, [projectId]);
 
   async function handleUpdate(data) {
@@ -52,6 +91,37 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
       setActionError(requestError.message);
     } finally {
       setDeleting(false);
+    }
+  }
+
+  async function handleCreateTask(data) {
+    await createTask(projectId, data);
+    setShowTaskForm(false);
+    await loadTasks();
+  }
+
+  async function handleUpdateTask(data) {
+    await updateTask(editingTask.id, data);
+    setEditingTask(null);
+    await loadTasks();
+  }
+
+  function updateFilter(key, value) {
+    const nextFilters = { ...filters, [key]: value };
+    setFilters(nextFilters);
+    loadTasks(nextFilters);
+  }
+
+  async function handleQuickStatus(taskId, status) {
+    setStatusUpdatingId(taskId);
+    setTaskError("");
+    try {
+      await updateTask(taskId, { status });
+      await loadTasks();
+    } catch (requestError) {
+      setTaskError(requestError.message);
+    } finally {
+      setStatusUpdatingId(null);
     }
   }
 
@@ -114,20 +184,155 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
           )}
 
           <section>
-            <h2>Tasks</h2>
-            {project.tasks.length === 0 ? (
+            <div className="section-header">
+              <h2>Tasks</h2>
+              <button type="button" onClick={() => setShowTaskForm(true)}>
+                Create task
+              </button>
+            </div>
+
+            {showTaskForm && (
+              <section className="form-panel">
+                <h3>Create task</h3>
+                <TaskForm
+                  employees={employees}
+                  submitLabel="Create task"
+                  onSubmit={handleCreateTask}
+                />
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => setShowTaskForm(false)}
+                >
+                  Cancel
+                </button>
+              </section>
+            )}
+
+            {editingTask && (
+              <section className="form-panel">
+                <h3>Edit task</h3>
+                <TaskForm
+                  employees={employees}
+                  initialTask={editingTask}
+                  submitLabel="Save task"
+                  onSubmit={handleUpdateTask}
+                />
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => setEditingTask(null)}
+                >
+                  Cancel
+                </button>
+              </section>
+            )}
+
+            <div className="task-controls">
+              <label>
+                Status
+                <select
+                  value={filters.status}
+                  onChange={(event) =>
+                    updateFilter("status", event.target.value)
+                  }
+                >
+                  <option value="">All statuses</option>
+                  <option value="Todo">Todo</option>
+                  <option value="In Progress">In Progress</option>
+                  <option value="Completed">Completed</option>
+                </select>
+              </label>
+              <label>
+                Assignee
+                <select
+                  value={filters.assignee_id}
+                  onChange={(event) =>
+                    updateFilter("assignee_id", event.target.value)
+                  }
+                >
+                  <option value="">All employees</option>
+                  {employees.map((employee) => (
+                    <option key={employee.id} value={employee.id}>
+                      {employee.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Search
+                <input
+                  value={filters.search}
+                  onChange={(event) =>
+                    updateFilter("search", event.target.value)
+                  }
+                  placeholder="Title or keyword"
+                />
+              </label>
+              <label>
+                Sort
+                <select
+                  value={`${filters.sort_by}:${filters.sort_order}`}
+                  onChange={(event) => {
+                    const [sortBy, sortOrder] = event.target.value.split(":");
+                    const nextFilters = {
+                      ...filters,
+                      sort_by: sortBy,
+                      sort_order: sortOrder,
+                    };
+                    setFilters(nextFilters);
+                    loadTasks(nextFilters);
+                  }}
+                >
+                  <option value="created_at:desc">Newest first</option>
+                  <option value="created_at:asc">Oldest first</option>
+                  <option value="priority:desc">Priority: high to low</option>
+                  <option value="priority:asc">Priority: low to high</option>
+                </select>
+              </label>
+            </div>
+
+            {taskLoading && <LoadingState label="Loading tasks..." />}
+            {!taskLoading && taskError && (
+              <ErrorState message={taskError} onRetry={() => loadTasks()} />
+            )}
+            {!taskLoading && !taskError && tasks.length === 0 && (
               <p className="state-message">This project has no tasks yet.</p>
-            ) : (
+            )}
+            {!taskLoading && !taskError && tasks.length > 0 && (
               <div className="task-list">
-                {project.tasks.map((task) => (
+                {tasks.map((task) => (
                   <article key={task.id} className="task-card">
                     <div>
                       <h3>{task.title}</h3>
                       <p>{task.description || "No description provided."}</p>
+                      <span
+                        className={`priority-badge priority-${task.priority.toLowerCase()}`}
+                      >
+                        {task.priority} priority
+                      </span>
                     </div>
-                    <span className={`status status-${task.status.toLowerCase().replace(" ", "-")}`}>
-                      {task.status}
-                    </span>
+                    <div className="task-actions">
+                      <select
+                        className={`status status-${task.status.toLowerCase().replace(" ", "-")}`}
+                        value={task.status}
+                        disabled={statusUpdatingId === task.id}
+                        aria-label={`Status for ${task.title}`}
+                        onChange={(event) =>
+                          handleQuickStatus(task.id, event.target.value)
+                        }
+                      >
+                        <option value="Todo">Todo</option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Completed">Completed</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => setEditingTask(task)}
+                      >
+                        Edit
+                      </button>
+                    </div>
                   </article>
                 ))}
               </div>
