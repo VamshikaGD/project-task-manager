@@ -5,8 +5,10 @@ import ErrorState from "../components/ErrorState";
 import LoadingState from "../components/LoadingState";
 import ProjectCard from "../components/ProjectCard";
 import ProjectForm from "../components/ProjectForm";
+import { useAuth } from "../context/AuthContext";
 
 export default function ProjectListPage({ onOpenProject }) {
+  const { user } = useAuth();
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -46,9 +48,7 @@ export default function ProjectListPage({ onOpenProject }) {
           <button className="button-quiet" type="button" onClick={loadProjects} disabled={loading} aria-label="Refresh projects">
             ↻
           </button>
-          <button type="button" className="primary-button" onClick={() => setShowCreateForm(true)}>
-            <span>＋</span> New project
-          </button>
+          {user.role === "admin" && <button type="button" className="primary-button" onClick={() => setShowCreateForm(true)}><span>＋</span> New project</button>}
         </div>
       </header>
 

@@ -2,5 +2,8 @@ __pycache__/
 *.py[cod]
 .venv/
 backend/task_management.db
+backend/.env
+backend/uploads/
 frontend/node_modules/
 frontend/dist/
+.env

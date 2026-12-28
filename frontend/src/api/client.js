@@ -1,13 +1,16 @@
-const API_URL = "http://127.0.0.1:8000";
+export const API_URL = import.meta.env.VITE_API_URL || `http://${window.location.hostname}:8000`;
 
 async function request(path, options = {}) {
-  const response = await fetch(`${API_URL}${path}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
+  const isForm = options.body instanceof FormData;
+  const headers = { ...options.headers };
+  if (!isForm && options.body !== undefined) headers["Content-Type"] = "application/json";
+  const run = () => fetch(`${API_URL}${path}`, { ...options, credentials: "include", headers });
+  let response = await run();
+  if (response.status === 401 && !path.startsWith("/auth/")) {
+    const refreshed = await fetch(`${API_URL}/auth/refresh`, { method: "POST", credentials: "include" });
+    if (refreshed.ok) response = await run();
+    else window.dispatchEvent(new Event("taskflow:session-expired"));
+  }
 
   if (!response.ok) {
     let message = `Request failed (${response.status})`;
@@ -24,6 +27,44 @@ async function request(path, options = {}) {
     return null;
   }
   return response.json();
+}
+
+export function login(data) {
+  return request("/auth/login", { method: "POST", body: JSON.stringify(data) });
+}
+
+export function register(data) {
+  return request("/auth/register", { method: "POST", body: JSON.stringify(data) });
+}
+
+export function switchUser(data) {
+  return request("/auth/switch-user", { method: "POST", body: JSON.stringify(data) });
+}
+
+export function logout() {
+  return request("/auth/logout", { method: "POST" });
+}
+
+export function getMe() {
+  return request("/auth/me");
+}
+
+export function updateProfile(data) {
+  return request("/auth/me", { method: "PATCH", body: JSON.stringify(data) });
+}
+
+export function uploadProfilePicture(file) {
+  const body = new FormData();
+  body.append("file", file);
+  return request("/auth/profile-picture", { method: "POST", body });
+}
+
+export function updateEmployee(id, data) {
+  return request(`/employees/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+}
+
+export function createEmployee(data) {
+  return request("/employees", { method: "POST", body: JSON.stringify(data) });
 }
 
 export function getProjects() {

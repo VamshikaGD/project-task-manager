@@ -16,25 +16,48 @@ from app.services.project_service import (
     list_projects,
     update_project,
 )
+from app.models import Employee, Task
+from app.security import get_current_user, require_admin
 
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
 
 @router.get("", response_model=list[ProjectRead])
-def get_projects(db: Session = Depends(get_db)):
-    return list_projects(db)
+def get_projects(db: Session = Depends(get_db), user: Employee = Depends(get_current_user)):
+    projects = list_projects(db)
+    if user.role == "admin":
+        return projects
+    assigned = {
+        project_id
+        for (project_id,) in db.query(Task.project_id)
+        .filter(Task.assignee_id == user.id)
+        .distinct()
+        .all()
+    }
+    return [project for project in projects if project.id in assigned]
 
 
 @router.post("", response_model=ProjectRead, status_code=status.HTTP_201_CREATED)
-def add_project(data: ProjectCreate, db: Session = Depends(get_db)):
+def add_project(data: ProjectCreate, db: Session = Depends(get_db), _admin=Depends(require_admin)):
     return create_project(db, data)
 
 
 @router.get("/{project_id}", response_model=ProjectDetail)
-def get_one_project(project_id: int, db: Session = Depends(get_db)):
+def get_one_project(project_id: int, db: Session = Depends(get_db), user: Employee = Depends(get_current_user)):
     try:
-        return get_project(db, project_id)
+        project = get_project(db, project_id)
+        if user.role != "admin" and not any(task.assignee_id == user.id for task in project.tasks):
+            raise HTTPException(status_code=403, detail="This project is not assigned to you")
+        if user.role == "admin":
+            return project
+        return {
+            "id": project.id,
+            "name": project.name,
+            "description": project.description,
+            "created_at": project.created_at,
+            "tasks": [task for task in project.tasks if task.assignee_id == user.id],
+        }
     except NotFoundError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error))
 
@@ -44,6 +67,7 @@ def edit_project(
     project_id: int,
     data: ProjectUpdate,
     db: Session = Depends(get_db),
+    _admin=Depends(require_admin),
 ):
     try:
         return update_project(db, project_id, data)
@@ -52,7 +76,7 @@ def edit_project(
 
 
 @router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
-def remove_project(project_id: int, db: Session = Depends(get_db)):
+def remove_project(project_id: int, db: Session = Depends(get_db), _admin=Depends(require_admin)):
     try:
         delete_project(db, project_id)
     except NotFoundError as error:

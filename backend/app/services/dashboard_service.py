@@ -7,13 +7,25 @@ from app.models import Employee, Project, Task
 from app.schemas.dashboard import DashboardRead, EmployeeTaskCount
 
 
-def get_dashboard(db: Session) -> DashboardRead:
-    total_projects = db.query(func.count(Project.id)).scalar() or 0
-    total_tasks = db.query(func.count(Task.id)).scalar() or 0
+def get_dashboard(db: Session, employee_id: int | None = None) -> DashboardRead:
+    if employee_id is None:
+        total_projects = db.query(func.count(Project.id)).scalar() or 0
+        total_tasks = db.query(func.count(Task.id)).scalar() or 0
+        status_query = db.query(Task.status, func.count(Task.id)).group_by(Task.status)
+    else:
+        total_projects = (
+            db.query(func.count(func.distinct(Task.project_id)))
+            .filter(Task.assignee_id == employee_id)
+            .scalar() or 0
+        )
+        total_tasks = db.query(func.count(Task.id)).filter(Task.assignee_id == employee_id).scalar() or 0
+        status_query = (
+            db.query(Task.status, func.count(Task.id))
+            .filter(Task.assignee_id == employee_id)
+            .group_by(Task.status)
+        )
 
-    status_counts = dict(
-        db.query(Task.status, func.count(Task.id)).group_by(Task.status).all()
-    )
+    status_counts = dict(status_query.all())
 
     employee_counts = (
         db.query(
@@ -33,6 +45,7 @@ def get_dashboard(db: Session) -> DashboardRead:
             ).label("overdue_tasks"),
         )
         .outerjoin(Task, Task.assignee_id == Employee.id)
+        .filter(Employee.id == employee_id if employee_id is not None else True)
         .group_by(Employee.id, Employee.name)
         .order_by(Employee.name.asc())
         .all()

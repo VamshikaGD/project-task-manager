@@ -1,88 +1,51 @@
-# Project & Task Management
+# TaskFlow
 
-A small full-stack application for organizing projects, assigning tasks to
-employees, filtering work, and viewing dashboard totals.
-
-## Tech stack
-
-- Backend: Python, FastAPI, SQLAlchemy, Pydantic
-- Database: SQLite
-- Frontend: React, Vite, plain CSS, browser `fetch`
-- API testing: Postman and Newman
-- Version control: Git and GitHub
+TaskFlow is a React and FastAPI project management app with role-aware admin and employee workspaces. FastAPI enforces authorization on protected APIs; the frontend also guards pages and changes navigation by role.
 
 ## Features
 
-- Create, list, view, update, and delete projects
-- Create tasks inside projects and assign them to employees
-- Update task details, assignee, priority, and status
-- Delete tasks with a confirmation prompt
-- Drag tasks between Todo, In Progress, and Completed on a Kanban board
-- Search projects and switch between task list and board views
-- Set task due dates and view deadlines in day, week, or month calendar modes
-- Review a task activity timeline for creation, assignment, status, and detail changes
-- Compare employee open, completed, and overdue task counts with workload indicators
-- Filter tasks by status or assignee
-- Search task titles and descriptions
-- Sort tasks by creation date or priority rank
-- View project and task totals, status counts, and employee distribution
-- Loading, error, empty, and validation states in the UI
+- Email-and-password authentication with HttpOnly cookie sessions.
+- Login and account creation from the login screen, with Admin or Employee role selection.
+- Admin and employee roles enforced by backend dependencies and resource ownership checks.
+- Project and task management, assignment, task status changes, filtering, and a draggable Kanban view.
+- Employee task list and dashboard scoped to the signed in employee.
+- Day, week, and month deadline calendar; team workload indicators; task activity history.
+- Admin employee account creation, role management, and account deactivation.
+- Self service profile edits and profile image uploads.
+- PostgreSQL support, with SQLite available for quick local exploration.
+- OpenAPI documentation, Postman collection, and automated role/auth checks.
 
-## Project structure
+## Technology
 
-```text
-pd_task1/
-|-- backend/
-|   |-- app/
-|   |   |-- main.py              # FastAPI app and CORS setup
-|   |   |-- database.py          # SQLite engine and session
-|   |   |-- models/              # SQLAlchemy tables
-|   |   |-- schemas/             # Pydantic request/response models
-|   |   |-- routers/             # HTTP routes
-|   |   |-- services/            # Business logic and database queries
-|   |   `-- seed.py              # Seed employee script
-|   `-- requirements.txt
-|-- frontend/
-|   |-- src/
-|   |   |-- api/                 # Fetch API client
-|   |   |-- components/          # Reusable UI components
-|   |   |-- pages/               # Projects, details, dashboard
-|   |   |-- App.jsx              # Hash navigation
-|   |   `-- styles.css
-|   |-- package.json
-|   `-- vite.config.js
-|-- postman/
-|   |-- Project_Task_Management.postman_collection.json
-|   `-- Project_Task_Management.postman_environment.json
-`-- README.md
+- Frontend: React 19, Vite, JavaScript, CSS
+- Backend: Python, FastAPI, SQLAlchemy, Pydantic
+- Database: PostgreSQL (recommended), SQLite (local fallback)
+- Authentication: email text plus password lookup with HS256 JWTs in HttpOnly cookies
+- API workflow: Postman; automated checks: pytest
+
+## Start with PostgreSQL on Windows
+
+Install Python 3.13+, Node.js 20+, Git, and Docker Desktop. From the project root, start PostgreSQL and create the backend environment file:
+
+```powershell
+docker compose up -d database
+Copy-Item backend\.env.example backend\.env
 ```
 
-## Setup
+Edit `backend\.env` and replace `JWT_SECRET_KEY` with a long random secret. The compose file is for local development and uses the sample database credentials in the environment example.
 
-### Requirements
-
-- Python 3.13 or newer
-- Node.js 20 or newer
-- npm
-
-### Backend
+In the first VS Code terminal:
 
 ```powershell
 cd backend
-py -3.13 -m pip install -r requirements.txt
-py -3.13 -m app.seed
-py -3.13 -m uvicorn app.main:app --reload
+py -3.13 -m venv venv
+.\venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m app.seed
+python -m uvicorn app.main:app --reload
 ```
 
-The API runs at `http://127.0.0.1:8000`.
-Interactive documentation is available at `http://127.0.0.1:8000/docs`.
-
-The SQLite database is created as `backend/task_management.db`. The database
-file is ignored by Git.
-
-### Frontend
-
-In a second terminal:
+In a second VS Code terminal:
 
 ```powershell
 cd frontend
@@ -90,207 +53,136 @@ npm install
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173`.
+Open `http://localhost:5173`. FastAPI docs are at `http://localhost:8000/docs`.
 
-The backend allows the Vite development origins at both
-`http://localhost:5173` and `http://127.0.0.1:5173`.
+To use SQLite locally, omit `DATABASE_URL` (the default is `backend/task_management.db`). Keep a stable `JWT_SECRET_KEY` in `backend/.env` so sessions survive API restarts. Set `COOKIE_SECURE=true` behind HTTPS.
 
-### Production frontend build
+## Accounts
+
+Run `python -m app.seed` from `backend` to create demo accounts. The email
+field accepts any text, so it does not need to be a real or existing address:
+
+| Role | Email text | Password |
+| --- | --- | --- |
+| Admin | `admin@taskflow.local` | `AdminPass123!` |
+| Employee | `asha@example.com` | `EmployeePass123!` |
+| Employee | `ben@example.com` | `EmployeePass123!` |
+
+The login screen also has a **Create an account** option. Enter a name, any
+email text, and choose Admin or Employee. Both email and password are required.
+The entered email is saved and can be used to sign in later.
+
+## Authorization rules
+
+Admins can manage projects, employees, assignments, and tasks. Employees can see only projects that contain tasks assigned to them, and only their own tasks, task history, calendar entries, and dashboard counts. Employee task updates accept only `status`; the API rejects assignment, due date, priority, task deletion, project changes, employee listing, and account creation by employees.
+
+The frontend stores no token in local storage. Login sets HttpOnly access and
+refresh cookies. Refresh rotates the refresh token and checks a revocable
+server-side session. Switch User accepts another email text before replacing
+the current session. Back navigation to a forbidden role page renders an access
+denied screen, and unauthenticated navigation returns to login.
+
+## API outline
+
+| Method | Endpoint | Access | Purpose |
+| --- | --- | --- | --- |
+| POST | `/auth/register` | Public | Create an Admin or Employee account |
+| POST | `/auth/login` | Public | Sign in with saved email text and password |
+| POST | `/auth/logout` | Public | Revoke current session and clear cookies |
+| POST | `/auth/refresh` | Refresh cookie | Rotate session tokens |
+| POST | `/auth/switch-user` | Public | Verify another saved email/password and replace the browser session |
+| GET/PATCH | `/auth/me` | Signed in | Read or update own profile |
+| POST | `/auth/profile-picture` | Signed in | Upload PNG, JPEG, or WebP (2 MB max) |
+| GET/POST/PATCH | `/employees[/{id}]` | Admin | List, create, edit, promote, and deactivate accounts |
+| GET/POST/PATCH/DELETE | `/projects[/{id}]` | Admin writes; employee reads assigned projects | Project operations |
+| GET/POST/PATCH/DELETE | `/projects/{id}/tasks`, `/tasks/{id}` | Admin writes; employee reads/updates own status | Task operations |
+| GET | `/tasks/{id}/activity` | Admin or assigned employee | Task history |
+| GET | `/tasks/calendar?from=YYYY-MM-DD&to=YYYY-MM-DD` | Signed in | Admin sees all; employee sees own |
+| GET | `/dashboard` | Signed in | Role scoped dashboard statistics |
+
+Access cookies last 15 minutes. Refresh sessions last 8 hours unless Remember
+me is selected, then they last 30 days. Logout revokes server sessions.
+
+## Run tests
 
 ```powershell
-cd frontend
-npm run build
+cd backend
+python -m pip install -r requirements-dev.txt
+python -m pytest
 ```
 
-The static build is written to `frontend/dist`.
+Tests cover authentication, admin employee and project actions, employee scope checks, own task status changes, account switching, and logout revocation.
 
-## Database design
+## Postman
+
+Import the collection and environment files in `postman/`. The collection
+creates a unique Admin account, logs in with its saved email text, and then
+runs the admin API requests. Run it with Newman:
+
+```powershell
+npx --yes newman run postman\Project_Task_Management.postman_collection.json -e postman\Project_Task_Management.postman_environment.json
+```
+
+## Data model
 
 ```mermaid
 erDiagram
     EMPLOYEES {
         INTEGER id PK
-        TEXT name
         TEXT email UK
+        TEXT role
+        BOOLEAN is_active
     }
-
+    AUTH_SESSIONS {
+        TEXT id PK
+        INTEGER user_id FK
+        TEXT refresh_token_hash
+        DATETIME expires_at
+        DATETIME revoked_at
+    }
     PROJECTS {
         INTEGER id PK
         TEXT name
         TEXT description
-        DATETIME created_at
     }
-
     TASKS {
         INTEGER id PK
         INTEGER project_id FK
         INTEGER assignee_id FK
-        TEXT title
-        TEXT description
+        DATE due_date
         TEXT status
         TEXT priority
-        DATE due_date
-        DATETIME created_at
-        DATETIME updated_at
     }
     TASK_ACTIVITIES {
         INTEGER id PK
         INTEGER task_id FK
         TEXT action
         TEXT details
-        DATETIME created_at
     }
-
-    PROJECTS ||--o{ TASKS : contains
+    EMPLOYEES ||--o{ AUTH_SESSIONS : owns
     EMPLOYEES ||--o{ TASKS : assigned
+    PROJECTS ||--o{ TASKS : contains
     TASKS ||--o{ TASK_ACTIVITIES : records
 ```
 
-### Relationships and constraints
+The API creates missing tables and applies additive compatibility updates to existing databases at startup.
 
-- A project has many tasks.
-- An employee can have many tasks.
-- A task belongs to one project.
-- A task may have no assignee.
-- Deleting a project deletes its tasks through `ON DELETE CASCADE`.
-- Employee deletion is intentionally out of scope.
-- SQLite foreign keys are enabled with `PRAGMA foreign_keys=ON`.
-- Status values are `Todo`, `In Progress`, and `Completed`.
-- Priority values are `Low`, `Medium`, and `High`.
-- Database check constraints and Pydantic validation enforce status and priority.
-- Timestamps are created in UTC and returned with a `Z` suffix.
-
-## API details
-
-All JSON request bodies use `Content-Type: application/json`.
-
-| Method | Endpoint | Description | Success |
-| --- | --- | --- | --- |
-| GET | `/health` | Health check | 200 |
-| GET | `/projects` | List projects | 200 |
-| POST | `/projects` | Create project | 201 |
-| GET | `/projects/{id}` | Project details and tasks | 200 |
-| PATCH | `/projects/{id}` | Update project | 200 |
-| DELETE | `/projects/{id}` | Delete project and tasks | 204 |
-| GET | `/employees` | List employees | 200 |
-| POST | `/employees` | Add employee | 201 |
-| POST | `/projects/{id}/tasks` | Create task | 201 |
-| GET | `/projects/{id}/tasks` | List/filter/search/sort tasks | 200 |
-| GET | `/tasks/{id}` | Get task | 200 |
-| PATCH | `/tasks/{id}` | Update task details/status | 200 |
-| DELETE | `/tasks/{id}` | Delete a task | 204 |
-| GET | `/dashboard` | Dashboard summary | 200 |
-| GET | `/tasks/calendar?from=YYYY-MM-DD&to=YYYY-MM-DD` | Tasks with due dates in a range | 200 |
-| GET | `/tasks/{id}/activity` | Task activity timeline | 200 |
-
-### Task query parameters
-
-`GET /projects/{id}/tasks` accepts:
-
-- `status=Todo|In Progress|Completed`
-- `assignee_id=<employee id>`
-- `search=<text>`
-- `sort_by=created_at|priority|due_date`
-- `sort_order=asc|desc`
-
-Examples:
+## Project structure
 
 ```text
-GET /projects/1/tasks?status=Todo&assignee_id=2
-GET /projects/1/tasks?search=website&sort_by=priority&sort_order=desc
+backend/app/
+  models/       SQLAlchemy models
+  routers/      Auth, employees, projects, tasks, dashboard APIs
+  schemas/      Pydantic request and response validation
+  security.py   Password hashing, JWT cookies, session and RBAC dependencies
+  services/     Database operations
+frontend/src/
+  api/          Cookie based API client
+  context/      Authentication session state
+  components/   Navigation, protected routes, profile menu, dialogs
+  pages/        Admin, employee, login, profile, calendar pages
 ```
 
-Priority sorting uses rank order: High, Medium, Low.
+## GitHub and VS Code
 
-### Request examples
-
-Create a project:
-
-```json
-{
-  "name": "Website Redesign",
-  "description": "Refresh the public website"
-}
-```
-
-Create a task:
-
-```json
-{
-  "title": "Prepare wireframes",
-  "description": "Create desktop and mobile layouts",
-  "assignee_id": 1,
-  "status": "Todo",
-  "priority": "High"
-}
-```
-
-### Status codes
-
-- `200` - Successful read/update
-- `201` - Resource created
-- `204` - Resource deleted
-- `404` - Project, employee, or task not found
-- `409` - Duplicate employee email
-- `422` - Invalid request data
-
-## Postman testing
-
-Import both files in `postman/` into Postman and select the local environment.
-The collection creates a unique employee email for safe reruns.
-
-Run from the command line with Newman:
-
-```powershell
-npx --yes newman run postman\Project_Task_Management.postman_collection.json -e postman\Project_Task_Management.postman_environment.json
-```
-
-The collection contains success flows and edge cases for validation,
-unknown IDs, duplicate employees, filtering, search, sorting, and deletion.
-
-## Design decisions
-
-- **FastAPI** provides simple typed APIs and generated OpenAPI documentation.
-- **SQLAlchemy** keeps table relationships and foreign keys explicit.
-- **SQLite** requires no separate database server, which is suitable for this
-  junior assessment and local development.
-- **Pydantic** validates input before it reaches business logic.
-- **Routers/services split** keeps HTTP concerns separate from database logic.
-- **Simple functions** are used instead of classes because the application does
-  not need class state or complex inheritance.
-- **React with plain CSS** keeps the frontend easy to explain and modify.
-- **Hash navigation** avoids a routing dependency while supporting project
-  details and dashboard URLs.
-- **One task PATCH endpoint** handles details, assignee, status, and priority.
-- **UTC timestamps** make the stored time convention unambiguous.
-- **Database constraints plus Pydantic validation** provide both API and
-  database-level protection.
-
-## GitHub and VS Code workflow
-
-This workspace is connected to `https://github.com/VamshikaGD/project-task-manager.git`.
-Open the folder in VS Code with **File → Open Folder**, then use the integrated
-terminal for the backend and frontend commands above. To publish later changes:
-
-```powershell
-git add README.md backend frontend postman .gitignore
-git commit -m "Improve TaskFlow workspace and task board"
-git push origin main
-```
-
-The SQLite database, virtual environment, `node_modules`, and build output are
-ignored so local machine files are not uploaded to GitHub.
-
-## Current scope
-
-This version provides project and task management, employee assignment, a
-database-backed dashboard, project and task search/filtering, a draggable task
-board, employee workload indicators, due date calendar, and task activity
-history. Authentication, role-based access, full employee administration,
-notifications, comments, attachments, time tracking, and reports are not yet
-implemented. The API is intended for local development and does not yet enforce
-user authentication.
-
-Existing SQLite databases are upgraded additively at startup to add task due
-dates and the task activity table. Existing tasks remain available and begin
-with no due date.
+Open this directory with **File → Open Folder** in VS Code. The repository is connected to `https://github.com/VamshikaGD/project-task-manager.git`. `.env`, local database files, uploaded profile pictures, virtual environments, and frontend build files are ignored by Git.

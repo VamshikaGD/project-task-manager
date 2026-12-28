@@ -5,26 +5,28 @@ import ProjectListPage from "./pages/ProjectListPage";
 import DashboardPage from "./pages/DashboardPage";
 import CalendarPage from "./pages/CalendarPage";
 import Navigation from "./components/Navigation";
+import UserProfileDropdown from "./components/UserProfileDropdown";
+import ProtectedRoute from "./components/ProtectedRoute";
+import RoleBasedRoute from "./components/RoleBasedRoute";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import Login from "./pages/Login";
+import Unauthorized from "./pages/Unauthorized";
+import EmployeesPage from "./pages/EmployeesPage";
+import UserProfilePage from "./pages/UserProfilePage";
+import MyTasksPage from "./pages/MyTasksPage";
 
 function projectIdFromHash() {
   const match = window.location.hash.match(/^#\/projects\/(\d+)$/);
   return match ? Number(match[1]) : null;
 }
 
-function isDashboardHash() {
-  return window.location.hash === "#/dashboard";
-}
-
-export default function App() {
-  const [projectId, setProjectId] = useState(projectIdFromHash);
-  const [dashboard, setDashboard] = useState(isDashboardHash);
-  const [calendar, setCalendar] = useState(window.location.hash === "#/calendar");
+function AppContent() {
+  const { user, loading } = useAuth();
+  const [hash, setHash] = useState(window.location.hash || "#/");
 
   useEffect(() => {
     const handleHashChange = () => {
-      setProjectId(projectIdFromHash());
-      setDashboard(isDashboardHash());
-      setCalendar(window.location.hash === "#/calendar");
+      setHash(window.location.hash || "#/");
     };
     window.addEventListener("hashchange", handleHashChange);
     return () => window.removeEventListener("hashchange", handleHashChange);
@@ -38,20 +40,50 @@ export default function App() {
     window.location.hash = "#/";
   }
 
-  const activePage = dashboard ? "dashboard" : calendar ? "calendar" : "projects";
+  const projectId = projectIdFromHash();
+  const isDashboard = hash === "#/dashboard" || hash === "#/employee/dashboard";
+  const isCalendar = hash === "#/calendar";
+  const isEmployees = hash === "#/employees";
+  const isProfile = hash.startsWith("#/profile");
+  const isTasks = hash === "#/employee/tasks";
+  const activePage = user?.role === "employee"
+    ? (isDashboard ? "employee-dashboard" : isTasks ? "employee-tasks" : isCalendar ? "calendar" : "projects")
+    : isEmployees ? "employees" : isDashboard ? "dashboard" : isCalendar ? "calendar" : "projects";
+
+  useEffect(() => {
+    if (!user) return;
+    if (hash === "#/login" || hash === "#") {
+      window.location.hash = user.role === "admin" ? "#/dashboard" : "#/employee/dashboard";
+    }
+  }, [hash, user]);
+
+  if (loading) return <div className="auth-loading"><span className="spinner"/>Checking your TaskFlow session…</div>;
+  if (!user) {
+    if (hash !== "#/login") window.history.replaceState(null, "", `${window.location.pathname}#/login`);
+    return <Login/>;
+  }
+  if (hash === "#/login" || hash === "#") return <div className="auth-loading"><span className="spinner"/>Opening your dashboard…</div>;
+
+  const isEmployeeRoute = hash.startsWith("#/employee/");
+  const isAdminRoute = hash === "#/dashboard" || hash.startsWith("#/admin") || isEmployees;
+  if ((user.role === "employee" && isAdminRoute) || (user.role === "admin" && isEmployeeRoute)) {
+    return <ProtectedRoute><Unauthorized/></ProtectedRoute>;
+  }
+
+  let page;
+  if (isProfile) page = <UserProfilePage />;
+  else if (isEmployees) page = <RoleBasedRoute role="admin"><EmployeesPage/></RoleBasedRoute>;
+  else if (isTasks) page = <RoleBasedRoute role="employee"><MyTasksPage/></RoleBasedRoute>;
+  else if (isCalendar) page = <CalendarPage onOpenProject={(id) => { window.location.hash = `#/projects/${id}`; }}/>
+  else if (projectId) page = <ProjectDetailsPage projectId={projectId} onBack={() => { window.location.hash = user.role === "admin" ? "#/" : "#/"; }}/>
+  else if (hash === "#/dashboard" || hash === "#/employee/dashboard") page = <DashboardPage onBack={() => { window.location.hash = "#/"; }}/>
+  else page = <ProjectListPage onOpenProject={(id) => { window.location.hash = `#/projects/${id}`; }}/>;
 
   return (
-    <div className="app-shell">
-      <Navigation activePage={activePage} />
-      <div className="main-shell"><div className="topbar"><span>Workspace <b>/</b> {dashboard ? "Overview" : calendar ? "Calendar" : projectId ? "Project details" : "Projects"}</span><span className="topbar-right"><span className="today-label">YOUR WORKSPACE</span><span className="topbar-avatar">JD</span></span></div>
-      {calendar ? <CalendarPage onOpenProject={openProject} /> : dashboard ? (
-        <DashboardPage onBack={goToProjects} />
-      ) : projectId ? (
-        <ProjectDetailsPage projectId={projectId} onBack={goToProjects} />
-      ) : (
-        <ProjectListPage onOpenProject={openProject} />
-      )}
-      </div>
-    </div>
+    <ProtectedRoute><div className="app-shell"><Navigation activePage={activePage}/><div className="main-shell"><div className="topbar"><span>Workspace <b>/</b> {isProfile ? "Account" : isEmployees ? "People" : isTasks ? "My tasks" : isDashboard ? "Overview" : isCalendar ? "Calendar" : projectId ? "Project details" : user.role === "employee" ? "My projects" : "Projects"}</span><span className="topbar-right"><span className="today-label">{user.role === "admin" ? "ADMIN WORKSPACE" : "EMPLOYEE WORKSPACE"}</span><UserProfileDropdown/></span></div>{page}</div></div></ProtectedRoute>
   );
+}
+
+export default function App() {
+  return <AuthProvider><AppContent/></AuthProvider>;
 }

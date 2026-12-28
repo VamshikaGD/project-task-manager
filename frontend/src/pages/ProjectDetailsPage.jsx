@@ -15,8 +15,10 @@ import ErrorState from "../components/ErrorState";
 import LoadingState from "../components/LoadingState";
 import ProjectForm from "../components/ProjectForm";
 import TaskForm from "../components/TaskForm";
+import { useAuth } from "../context/AuthContext";
 
 export default function ProjectDetailsPage({ projectId, onBack }) {
+  const { user } = useAuth();
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -68,9 +70,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
 
   useEffect(() => {
     loadProject();
-    getEmployees().then(setEmployees).catch((requestError) => {
-      setActionError(requestError.message);
-    });
+    if (user.role === "admin") getEmployees().then(setEmployees).catch((requestError) => setActionError(requestError.message));
     loadTasks();
   }, [projectId]);
 
@@ -183,7 +183,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
               <h1>{project.name}</h1>
               <p>{project.description || "No description provided."}</p>
             </div>
-            <div className="header-actions">
+          {user.role === "admin" && <div className="header-actions">
               <button type="button" onClick={() => setEditing(true)}>
                 Edit project
               </button>
@@ -195,7 +195,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
               >
                 {deleting ? "Deleting..." : "Delete project"}
               </button>
-            </div>
+          </div>}
           </header>
 
           {actionError && (
@@ -226,9 +226,9 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
           <section>
             <div className="section-header">
               <h2>Tasks</h2>
-              <div className="section-tools"><div className="view-switch"><button type="button" className={view === "list" ? "selected" : ""} onClick={() => setView("list")}>☷ List</button><button type="button" className={view === "board" ? "selected" : ""} onClick={() => setView("board")}>▦ Board</button></div><button type="button" className="primary-button" onClick={() => setShowTaskForm(true)}>
+              <div className="section-tools"><div className="view-switch"><button type="button" className={view === "list" ? "selected" : ""} onClick={() => setView("list")}>☷ List</button><button type="button" className={view === "board" ? "selected" : ""} onClick={() => setView("board")}>▦ Board</button></div>{user.role === "admin" && <button type="button" className="primary-button" onClick={() => setShowTaskForm(true)}>
                 ＋ New task
-              </button>
+              </button>}
               </div>
             </div>
 
@@ -284,7 +284,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                   <option value="Completed">Completed</option>
                 </select>
               </label>
-              <label>
+              {user.role === "admin" && <label>
                 Assignee
                 <select
                   value={filters.assignee_id}
@@ -299,7 +299,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                     </option>
                   ))}
                 </select>
-              </label>
+              </label>}
               <label>
                 Search
                 <input
@@ -370,21 +370,21 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                         <option value="In Progress">In Progress</option>
                         <option value="Completed">Completed</option>
                       </select>
-                      <button
+                      {user.role === "admin" && <button
                         type="button"
                         onClick={() => setEditingTask(task)}
                       >
                         Edit
-                      </button>
+                      </button>}
                       <button type="button" onClick={() => toggleTimeline(task.id)}>{expandedTimelineId === task.id ? "Hide history" : "History"}</button>
-                      <button type="button" className="delete-task" aria-label={`Delete ${task.title}`} onClick={() => handleDeleteTask(task)}>×</button>
+                      {user.role === "admin" && <button type="button" className="delete-task" aria-label={`Delete ${task.title}`} onClick={() => handleDeleteTask(task)}>×</button>}
                     </div>
                     {expandedTimelineId === task.id && <div className="task-timeline">{!activityByTask[task.id] ? <span>Loading activity…</span> : activityByTask[task.id].length === 0 ? <span>No activity recorded yet.</span> : activityByTask[task.id].map((item) => <div className="timeline-entry" key={item.id}><span className="timeline-dot"/><div><strong>{item.details}</strong><time>{new Date(item.created_at).toLocaleString()}</time></div></div>)}</div>}
                   </article>
                 ))}
               </div>
             )}
-            {!taskLoading && !taskError && tasks.length > 0 && view === "board" && <div className="kanban-board">{["Todo", "In Progress", "Completed"].map((status) => <section key={status} className="kanban-column" onDragOver={(event) => event.preventDefault()} onDrop={() => handleDrop(status)}><header><span className={`column-dot dot-${status.toLowerCase().replace(" ", "-")}`} />{status}<span className="column-count">{tasks.filter((task) => task.status === status).length}</span></header>{tasks.filter((task) => task.status === status).map((task) => <article className={`kanban-card ${draggingId === task.id ? "is-dragging" : ""}`} key={task.id} draggable onDragStart={() => setDraggingId(task.id)} onDragEnd={() => setDraggingId(null)}><span className={`priority-badge priority-${task.priority.toLowerCase()}`}>{task.priority}</span><h3>{task.title}</h3><p>{task.description || "No description provided."}</p>{task.due_date && <small className="due-date">◷ {new Date(`${task.due_date}T00:00:00`).toLocaleDateString()}</small>}<footer><span className="task-assignee">{task.assignee_name ? task.assignee_name.split(" ").map((part) => part[0]).join("").slice(0, 2) : "—"}</span><button type="button" className="delete-task" aria-label={`Delete ${task.title}`} onClick={() => handleDeleteTask(task)}>×</button></footer></article>)}</section>)}</div>}
+            {!taskLoading && !taskError && tasks.length > 0 && view === "board" && <div className="kanban-board">{["Todo", "In Progress", "Completed"].map((status) => <section key={status} className="kanban-column" onDragOver={(event) => event.preventDefault()} onDrop={() => handleDrop(status)}><header><span className={`column-dot dot-${status.toLowerCase().replace(" ", "-")}`} />{status}<span className="column-count">{tasks.filter((task) => task.status === status).length}</span></header>{tasks.filter((task) => task.status === status).map((task) => <article className={`kanban-card ${draggingId === task.id ? "is-dragging" : ""}`} key={task.id} draggable onDragStart={() => setDraggingId(task.id)} onDragEnd={() => setDraggingId(null)}><span className={`priority-badge priority-${task.priority.toLowerCase()}`}>{task.priority}</span><h3>{task.title}</h3><p>{task.description || "No description provided."}</p>{task.due_date && <small className="due-date">◷ {new Date(`${task.due_date}T00:00:00`).toLocaleDateString()}</small>}<footer><span className="task-assignee">{task.assignee_name ? task.assignee_name.split(" ").map((part) => part[0]).join("").slice(0, 2) : "—"}</span>{user.role === "admin" && <button type="button" className="delete-task" aria-label={`Delete ${task.title}`} onClick={() => handleDeleteTask(task)}>×</button>}</footer></article>)}</section>)}</div>}
           </section>
         </>
       )}

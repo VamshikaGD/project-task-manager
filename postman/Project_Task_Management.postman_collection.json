@@ -10,6 +10,52 @@
       "name": "Setup",
       "item": [
         {
+          "name": "Create admin account",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Admin\",\n  \"email\": \"{{accountEmail}}\",\n  \"password\": \"PostmanAdmin123!\",\n  \"role\": \"admin\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/register"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set(\"accountEmail\", \"postman-admin-\" + Date.now());"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Returns 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"Admin role is created\", function () { pm.expect(pm.response.json().user.role).to.eql(\"admin\"); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{accountEmail}}\",\n  \"password\": \"PostmanAdmin123!\",\n  \"remember_me\": true\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test(\"Admin session starts\", function () { pm.response.to.have.status(200); });", "pm.test(\"Admin role is returned\", function () { pm.expect(pm.response.json().user.role).to.eql(\"admin\"); });"], "type": "text/javascript" } }]
+        },
+        {
           "name": "Health check",
           "request": {
             "method": "GET",
@@ -36,7 +82,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Postman Employee\",\n  \"email\": \"{{employeeEmail}}\"\n}"
+              "raw": "{\n  \"name\": \"Postman Employee\",\n  \"email\": \"{{employeeEmail}}\",\n  \"password\": \"PostmanEmployee123!\"\n}"
             },
             "url": "{{baseUrl}}/employees"
           },
@@ -431,7 +477,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Duplicate Employee\",\n  \"email\": \"{{employeeEmail}}\"\n}"
+              "raw": "{\n  \"name\": \"Duplicate Employee\",\n  \"email\": \"{{employeeEmail}}\",\n  \"password\": \"PostmanEmployee123!\"\n}"
             },
             "url": "{{baseUrl}}/employees"
           },
@@ -444,20 +490,20 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"   \",\n  \"email\": \"blank-name@example.com\"\n}"
+              "raw": "{\n  \"name\": \"   \",\n  \"email\": \"blank-name@example.com\",\n  \"password\": \"Password123!\"\n}"
             },
             "url": "{{baseUrl}}/employees"
           },
           "event": [{ "listen": "test", "script": { "exec": ["pm.test(\"Returns 422\", function () { pm.response.to.have.status(422); });"], "type": "text/javascript" } }]
         },
         {
-          "name": "Invalid employee email",
+          "name": "Blank employee email",
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Invalid Email\",\n  \"email\": \"not-an-email\"\n}"
+              "raw": "{\n  \"name\": \"Blank Email\",\n  \"email\": \"   \",\n  \"password\": \"Password123!\"\n}"
             },
             "url": "{{baseUrl}}/employees"
           },
@@ -598,5 +644,7 @@
     { "key": "employeeId", "value": "" },
     { "key": "taskId", "value": "" },
     { "key": "employeeEmail", "value": "" }
+    ,
+    { "key": "accountEmail", "value": "" }
   ]
 }

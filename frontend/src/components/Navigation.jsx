@@ -1,4 +1,18 @@
 export default function Navigation({ activePage }) {
+  const isEmployee = activePage.startsWith("employee-");
+  const links = isEmployee
+    ? [
+        ["employee-dashboard", "#/employee/dashboard", "Dashboard"],
+        ["employee-tasks", "#/employee/tasks", "My tasks"],
+        ["projects", "#/", "My projects"],
+        ["calendar", "#/calendar", "Calendar"],
+      ]
+    : [
+        ["dashboard", "#/dashboard", "Dashboard"],
+        ["projects", "#/", "Projects"],
+        ["employees", "#/employees", "Employees"],
+        ["calendar", "#/calendar", "Calendar"],
+      ];
   return (
     <aside className="sidebar">
       <a href="#/" className="brand" aria-label="TaskFlow home">
@@ -7,24 +21,10 @@ export default function Navigation({ activePage }) {
       </a>
       <p className="nav-label">WORKSPACE</p>
     <nav className="navigation" aria-label="Main navigation">
-      <a
-        href="#/"
-        className={activePage === "projects" ? "active" : ""}
-        aria-current={activePage === "projects" ? "page" : undefined}
-      >
-        Projects
-      </a>
-      <a
-        href="#/dashboard"
-        className={activePage === "dashboard" ? "active" : ""}
-        aria-current={activePage === "dashboard" ? "page" : undefined}
-      >
-        Dashboard
-      </a>
-      <a href="#/calendar" className={activePage === "calendar" ? "active" : ""} aria-current={activePage === "calendar" ? "page" : undefined}>Calendar</a>
+      {links.map(([page, href, label]) => <a key={page} href={href} className={activePage === page ? "active" : ""} aria-current={activePage === page ? "page" : undefined}>{label}</a>)}
     </nav>
       <div className="sidebar-foot"><span className="online-dot" /> All systems operational</div>
-      <div className="profile-chip"><span className="avatar">JD</span><span><strong>Jordan Davis</strong><small>Workspace admin</small></span><span className="profile-more">···</span></div>
+      <div className="profile-chip"><span className="avatar">TF</span><span><strong>TaskFlow</strong><small>Secure workspace</small></span></div>
     </aside>
   );
 }
