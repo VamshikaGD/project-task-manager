@@ -27,12 +27,6 @@ export function AuthProvider({ children }) {
     return result.user;
   }
 
-  async function signUp(details) {
-    const result = await api.register(details);
-    setUser(result.user);
-    return result.user;
-  }
-
   async function signOut() {
     try { await api.logout(); } finally {
       setUser(null);
@@ -48,7 +42,7 @@ export function AuthProvider({ children }) {
     return result.user;
   }
 
-  const value = useMemo(() => ({ user, loading, signIn, signUp, signOut, changeUser, setUser }), [user, loading]);
+  const value = useMemo(() => ({ user, loading, signIn, signOut, changeUser, setUser }), [user, loading]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

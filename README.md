@@ -97,9 +97,10 @@ field accepts any text, so it does not need to be a real or existing address:
 | Employee | `asha@example.com` | `EmployeePass123!` |
 | Employee | `ben@example.com` | `EmployeePass123!` |
 
-The login screen also has a **Create an account** option. Enter a name, any
-email text, and choose Admin or Employee. Both email and password are required.
-The entered email is saved and can be used to sign in later.
+The login screen only accepts an existing account. An existing Admin creates
+Employee or Admin accounts from the **Create employee** and **Create admin**
+workspace pages. The entered email and password are saved and can be used to
+sign in later.
 
 ## Authorization rules
 
@@ -115,7 +116,6 @@ denied screen, and unauthenticated navigation returns to login.
 
 | Method | Endpoint | Access | Purpose |
 | --- | --- | --- | --- |
-| POST | `/auth/register` | Public | Create an Admin or Employee account |
 | POST | `/auth/login` | Public | Sign in with saved email text and password |
 | POST | `/auth/logout` | Public | Revoke current session and clear cookies |
 | POST | `/auth/refresh` | Refresh cookie | Rotate session tokens |

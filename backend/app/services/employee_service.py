@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.models import Employee
 from app.schemas.employee import EmployeeCreate
 from app.schemas.employee import EmployeeUpdate
-from app.security import hash_password
+from app.security import hash_password, verify_password
 from app.services.errors import ConflictError
 
 
@@ -21,7 +21,7 @@ def create_employee(db: Session, data: EmployeeCreate) -> Employee:
         name=data.name,
         email=str(data.email).lower(),
         password_hash=hash_password(data.password),
-        role="employee",
+        role=data.role,
         department=data.department,
         designation=data.designation,
     )
@@ -66,7 +66,10 @@ def seed_employees(db: Session, employees: list[EmployeeCreate]) -> int:
     for data in employees:
         existing = db.query(Employee).filter(Employee.email == str(data.email)).first()
         if existing:
-            existing.role = existing.role or "employee"
+            existing.role = "employee"
+            existing.is_active = True
+            if not verify_password(data.password, existing.password_hash):
+                existing.password_hash = hash_password(data.password)
             continue
         db.add(Employee(
             name=data.name,

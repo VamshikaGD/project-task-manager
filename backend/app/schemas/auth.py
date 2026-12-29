@@ -1,5 +1,4 @@
 from datetime import datetime
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -20,29 +19,6 @@ class LoginRequest(BaseModel):
 
 class SwitchUserRequest(LoginRequest):
     pass
-
-
-class RegisterRequest(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
-    email: str
-    password: str = Field(min_length=1, max_length=200)
-    role: Literal["admin", "employee"]
-
-    @field_validator("name")
-    @classmethod
-    def trim_name(cls, value: str) -> str:
-        value = value.strip()
-        if not value:
-            raise ValueError("Name cannot be blank")
-        return value
-
-    @field_validator("email", mode="before")
-    @classmethod
-    def normalize_email(cls, value: str) -> str:
-        value = str(value).strip().lower()
-        if not value:
-            raise ValueError("Email cannot be blank")
-        return value
 
 
 class UserRead(BaseModel):

@@ -11,6 +11,8 @@ export default function Navigation({ activePage }) {
         ["dashboard", "#/dashboard", "Dashboard"],
         ["projects", "#/", "Projects"],
         ["employees", "#/employees", "Employees"],
+        ["create-employee", "#/admin/create-employee", "Create employee"],
+        ["create-admin", "#/admin/create-admin", "Create admin"],
         ["calendar", "#/calendar", "Calendar"],
       ];
   return (

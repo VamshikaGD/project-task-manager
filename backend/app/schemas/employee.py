@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -9,6 +10,7 @@ class EmployeeCreate(BaseModel):
     password: str = Field(min_length=1, max_length=200)
     department: str | None = Field(default=None, max_length=100)
     designation: str | None = Field(default=None, max_length=100)
+    role: Literal["admin", "employee"] = "employee"
 
     @field_validator("name")
     @classmethod

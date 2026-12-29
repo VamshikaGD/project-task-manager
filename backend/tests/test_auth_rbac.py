@@ -106,6 +106,35 @@ def test_admin_can_create_employee_and_manage_projects(client: TestClient):
     assert project.status_code == 201
 
 
+def test_admin_can_create_admin_and_created_admin_can_login(client: TestClient):
+    login(client, "admin@test.local", "AdminPass123!")
+    created = client.post("/employees", json={
+        "name": "Created Admin",
+        "email": "created-admin@test.local",
+        "password": "CreatedAdmin123!",
+        "role": "admin",
+    })
+    assert created.status_code == 201
+    assert created.json()["role"] == "admin"
+    logged_in = client.post("/auth/login", json={
+        "email": "created-admin@test.local",
+        "password": "CreatedAdmin123!",
+    })
+    assert logged_in.status_code == 200
+    assert logged_in.json()["user"]["role"] == "admin"
+    assert client.get("/auth/me").json()["email"] == "created-admin@test.local"
+
+
+def test_public_registration_is_removed(client: TestClient):
+    response = client.post("/auth/register", json={
+        "name": "Public User",
+        "email": "public@test.local",
+        "password": "PublicPass123!",
+        "role": "employee",
+    })
+    assert response.status_code == 404
+
+
 def test_employee_cannot_use_admin_employee_or_project_apis(client: TestClient):
     login(client, "employee@test.local", "EmployeePass123!")
     assert client.get("/employees").status_code == 403

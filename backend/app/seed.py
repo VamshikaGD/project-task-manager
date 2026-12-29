@@ -3,7 +3,7 @@ from app.models import Employee as Employee
 from app.models import Project as Project
 from app.models import Task as Task
 from app.schemas.employee import EmployeeCreate
-from app.security import hash_password
+from app.security import hash_password, verify_password
 from app.services.employee_service import seed_employees
 
 
@@ -32,6 +32,12 @@ def main() -> None:
                 designation="Administrator",
                 is_active=True,
             ))
+            db.commit()
+        else:
+            admin.role = "admin"
+            admin.is_active = True
+            if not verify_password("AdminPass123!", admin.password_hash):
+                admin.password_hash = hash_password("AdminPass123!")
             db.commit()
         created_count = seed_employees(db, SEED_EMPLOYEES)
         print(f"Seeded {created_count} employee(s) and ensured the demo admin account exists.")

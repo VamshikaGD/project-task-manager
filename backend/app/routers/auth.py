@@ -5,7 +5,6 @@ import hmac
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi import UploadFile
 from pathlib import Path
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -14,7 +13,6 @@ from app.schemas.auth import (
     LoginRequest,
     LoginResponse,
     ProfileUpdate,
-    RegisterRequest,
     SwitchUserRequest,
     UserRead,
 )
@@ -24,7 +22,6 @@ from app.security import (
     create_session,
     decode_token,
     get_current_user,
-    hash_password,
     issue_cookies,
     revoke_session,
     verify_password,
@@ -52,33 +49,6 @@ def login(data: LoginRequest, response: Response, db: Session = Depends(get_db))
     user = _authenticate(db, str(data.email), data.password)
     access, refresh, _session_id, expires_at = create_session(db, user, data.remember_me)
     issue_cookies(response, access, refresh, expires_at, data.remember_me)
-    return LoginResponse(user=user)
-
-
-@router.post("/register", response_model=LoginResponse, status_code=status.HTTP_201_CREATED)
-def register(data: RegisterRequest, response: Response, db: Session = Depends(get_db)):
-    email = str(data.email).strip().lower()
-    existing = db.query(Employee).filter(Employee.email == email).first()
-    if existing:
-        raise HTTPException(status_code=409, detail="An account with this email already exists")
-
-    user = Employee(
-        name=data.name,
-        email=email,
-        password_hash=hash_password(data.password),
-        role=data.role,
-        is_active=True,
-    )
-    db.add(user)
-    try:
-        db.commit()
-    except IntegrityError as error:
-        db.rollback()
-        raise HTTPException(status_code=409, detail="An account with this email already exists") from error
-    db.refresh(user)
-
-    access, refresh, _session_id, expires_at = create_session(db, user, False)
-    issue_cookies(response, access, refresh, expires_at, False)
     return LoginResponse(user=user)
 
 
