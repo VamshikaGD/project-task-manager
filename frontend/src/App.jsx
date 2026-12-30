@@ -52,7 +52,7 @@ function AppContent() {
   const isCreateAdmin = hash === "#/admin/create-admin";
   const isProfile = hash.startsWith("#/profile");
   const isTasks = hash === "#/employee/tasks";
-  const activePage = user?.role === "employee"
+  const activePage = isProfile ? "profile" : user?.role === "employee"
     ? (isDashboard ? "employee-dashboard" : isTasks ? "employee-tasks" : isCalendar ? "calendar" : "projects")
     : isEmployees ? "employees" : isCreateEmployee ? "create-employee" : isCreateAdmin ? "create-admin" : isDashboard ? "dashboard" : isCalendar ? "calendar" : "projects";
 

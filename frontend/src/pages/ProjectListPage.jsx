@@ -48,7 +48,7 @@ export default function ProjectListPage({ onOpenProject }) {
           <h1>Projects</h1>
         </div>
         <div className="header-actions">
-          <button className="button-quiet" type="button" onClick={loadProjects} disabled={loading} aria-label="Refresh projects">
+          <button className="button-quiet icon-button" type="button" onClick={loadProjects} disabled={loading} aria-label="Refresh projects">
             ↻
           </button>
           {user.role === "admin" && <button type="button" className="primary-button" onClick={() => setShowCreateForm(true)}><span>＋</span> New project</button>}
