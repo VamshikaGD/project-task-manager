@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import PasswordInput from "../components/PasswordInput";
 import { useAuth } from "../context/AuthContext";
 
 export default function Login() {
@@ -66,8 +67,7 @@ export default function Login() {
           </label>
           <label>
             Password
-            <input
-              type="password"
+            <PasswordInput
               autoComplete="current-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
