@@ -16,14 +16,15 @@ import LoadingState from "../components/LoadingState";
 import ProjectForm from "../components/ProjectForm";
 import TaskForm from "../components/TaskForm";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 
 export default function ProjectDetailsPage({ projectId, onBack }) {
   const { user } = useAuth();
+  const showToast = useToast();
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
-  const [actionError, setActionError] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [employees, setEmployees] = useState([]);
   const [showTaskForm, setShowTaskForm] = useState(false);
@@ -70,13 +71,14 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
 
   useEffect(() => {
     loadProject();
-    if (user.role === "admin") getEmployees().then(setEmployees).catch((requestError) => setActionError(requestError.message));
+    if (user.role === "admin") getEmployees().then(setEmployees).catch((requestError) => showToast(requestError.message, "error"));
     loadTasks();
   }, [projectId]);
 
   async function handleUpdate(data) {
     await updateProject(projectId, data);
     setEditing(false);
+    showToast("Project updated");
     await loadProject();
   }
 
@@ -89,12 +91,12 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
     }
 
     setDeleting(true);
-    setActionError("");
     try {
       await deleteProject(projectId);
+      showToast("Project deleted");
       onBack();
     } catch (requestError) {
-      setActionError(requestError.message);
+      showToast(requestError.message, "error");
     } finally {
       setDeleting(false);
     }
@@ -103,12 +105,14 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
   async function handleCreateTask(data) {
     await createTask(projectId, data);
     setShowTaskForm(false);
+    showToast("Task created");
     await loadTasks();
   }
 
   async function handleUpdateTask(data) {
     await updateTask(editingTask.id, data);
     setEditingTask(null);
+    showToast("Task updated");
     await loadTasks();
   }
 
@@ -120,12 +124,12 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
 
   async function handleQuickStatus(taskId, status) {
     setStatusUpdatingId(taskId);
-    setTaskError("");
     try {
       await updateTask(taskId, { status });
+      showToast(`Task moved to ${status}`);
       await loadTasks();
     } catch (requestError) {
-      setTaskError(requestError.message);
+      showToast(requestError.message, "error");
     } finally {
       setStatusUpdatingId(null);
     }
@@ -133,12 +137,12 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
 
   async function handleDeleteTask(task) {
     if (!window.confirm(`Delete “${task.title}”? This cannot be undone.`)) return;
-    setTaskError("");
     try {
       await deleteTask(task.id);
+      showToast("Task deleted");
       await loadTasks();
     } catch (requestError) {
-      setTaskError(requestError.message);
+      showToast(requestError.message, "error");
     }
   }
 
@@ -160,7 +164,8 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
         const activity = await getTaskActivity(taskId);
         setActivityByTask((current) => ({ ...current, [taskId]: activity }));
       } catch (requestError) {
-        setTaskError(requestError.message);
+        setExpandedTimelineId(null);
+        showToast(requestError.message, "error");
       }
     }
   }
@@ -197,12 +202,6 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
               </button>
           </div>}
           </header>
-
-          {actionError && (
-            <p className="form-error" role="alert">
-              {actionError}
-            </p>
-          )}
 
           {editing && (
             <section className="form-panel">

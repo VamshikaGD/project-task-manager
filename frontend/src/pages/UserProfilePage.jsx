@@ -2,15 +2,15 @@ import { useState } from "react";
 
 import { API_URL, updateProfile, uploadProfilePicture } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 
 export default function UserProfilePage() {
   const { user, setUser } = useAuth();
+  const showToast = useToast();
   const [name, setName] = useState(user.name);
   const [department, setDepartment] = useState(user.department || "");
   const [designation, setDesignation] = useState(user.designation || "");
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
   const initials = user.name
     .split(/\s+/)
     .map((part) => part[0])
@@ -21,8 +21,6 @@ export default function UserProfilePage() {
   async function saveProfile(event) {
     event.preventDefault();
     setBusy(true);
-    setError("");
-    setNotice("");
     try {
       const updated = await updateProfile({
         name,
@@ -30,9 +28,9 @@ export default function UserProfilePage() {
         designation: designation || null,
       });
       setUser(updated);
-      setNotice("Profile updated.");
+      showToast("Profile updated");
     } catch (requestError) {
-      setError(requestError.message);
+      showToast(requestError.message, "error");
     } finally {
       setBusy(false);
     }
@@ -42,13 +40,12 @@ export default function UserProfilePage() {
     const file = event.target.files?.[0];
     if (!file) return;
     setBusy(true);
-    setError("");
     try {
       const updated = await uploadProfilePicture(file);
       setUser(updated);
-      setNotice("Profile picture updated.");
+      showToast("Profile picture updated");
     } catch (requestError) {
-      setError(requestError.message);
+      showToast(requestError.message, "error");
     } finally {
       setBusy(false);
     }
@@ -63,12 +60,6 @@ export default function UserProfilePage() {
           <p>Manage the information attached to your account.</p>
         </div>
       </header>
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
-      {notice && <p className="success-banner">{notice}</p>}
       <div className="profile-layout">
         <section className="profile-card">
           <div className="profile-picture-large">

@@ -10,6 +10,7 @@ import ThemeToggle from "./components/ThemeToggle";
 import ProtectedRoute from "./components/ProtectedRoute";
 import RoleBasedRoute from "./components/RoleBasedRoute";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { ToastProvider } from "./context/ToastContext";
 import Login from "./pages/Login";
 import Unauthorized from "./pages/Unauthorized";
 import EmployeesPage from "./pages/EmployeesPage";
@@ -97,5 +98,5 @@ function AppContent() {
 }
 
 export default function App() {
-  return <AuthProvider><AppContent/></AuthProvider>;
+  return <ToastProvider><AuthProvider><AppContent/></AuthProvider></ToastProvider>;
 }
