@@ -10,7 +10,7 @@ TaskFlow is a React and FastAPI project management app with role-aware admin and
 - Employee task list and dashboard scoped to the signed in employee.
 - Day, week, and month deadline calendar; team workload indicators; task activity history.
 - Admin employee account creation, role management, and account deactivation.
-- Self service profile edits, profile image uploads, and password changes.
+- Self service profile edits and password changes.
 - Light and dark themes, saved in the browser, and pop-up messages for success and errors.
 - PostgreSQL support, with SQLite available for quick local exploration.
 - OpenAPI documentation, Postman collection, and automated role/auth checks.
@@ -132,7 +132,6 @@ and the current password must be entered to change it.
 | POST | `/auth/switch-user` | Public | Verify another saved email/password and replace the browser session |
 | GET/PATCH | `/auth/me` | Signed in | Read or update own profile |
 | POST | `/auth/change-password` | Signed in | Change own password and log out the user's other sessions |
-| POST | `/auth/profile-picture` | Signed in | Upload PNG, JPEG, or WebP (2 MB max) |
 | GET/POST/PATCH | `/employees[/{id}]` | Admin | List, create, edit, promote, and deactivate accounts |
 | GET/POST/PATCH/DELETE | `/projects[/{id}]` | Admin writes; employee reads assigned projects | Project operations |
 | GET/POST/PATCH/DELETE | `/projects/{id}/tasks`, `/tasks/{id}` | Admin writes; employee reads/updates own status | Task operations |
@@ -226,4 +225,4 @@ frontend/src/
 
 ## GitHub and VS Code
 
-Open this directory with **File → Open Folder** in VS Code. The repository is connected to `https://github.com/VamshikaGD/project-task-manager.git`. `.env`, local database files, uploaded profile pictures, virtual environments, and frontend build files are ignored by Git.
+Open this directory with **File → Open Folder** in VS Code. The repository is connected to `https://github.com/VamshikaGD/project-task-manager.git`. `.env`, local database files, uploaded files, virtual environments, and frontend build files are ignored by Git.

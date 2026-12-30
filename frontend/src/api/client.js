@@ -72,12 +72,6 @@ export function changePassword(data) {
   return request("/auth/change-password", { method: "POST", body: JSON.stringify(data) });
 }
 
-export function uploadProfilePicture(file) {
-  const body = new FormData();
-  body.append("file", file);
-  return request("/auth/profile-picture", { method: "POST", body });
-}
-
 export function updateEmployee(id, data) {
   return request(`/employees/${id}`, { method: "PATCH", body: JSON.stringify(data) });
 }
