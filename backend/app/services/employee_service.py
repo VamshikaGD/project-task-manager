@@ -70,12 +70,17 @@ def seed_employees(db: Session, employees: list[EmployeeCreate]) -> int:
             existing.is_active = True
             if not verify_password(data.password, existing.password_hash):
                 existing.password_hash = hash_password(data.password)
+            # Fill in missing details, but keep any the user has changed.
+            existing.department = existing.department or data.department
+            existing.designation = existing.designation or data.designation
             continue
         db.add(Employee(
             name=data.name,
             email=str(data.email),
             password_hash=hash_password(data.password),
             role="employee",
+            department=data.department,
+            designation=data.designation,
         ))
         created_count += 1
     db.commit()
