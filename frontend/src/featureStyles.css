@@ -8,3 +8,9 @@
 .project-card .archived-note{min-height:0;color:var(--warning-text)}
 .archive-banner{margin:0 0 22px;padding:12px 15px;border:1px solid var(--warning-dot);border-radius:10px;background:var(--warning-bg);color:var(--warning-text);font-size:12px}
 .kanban-card[draggable=false]{cursor:default}
+.deadline-badge{display:inline-block;margin-right:8px;padding:3px 7px;border-radius:999px;font-size:9px;font-weight:700}
+.deadline-badge.overdue{background:var(--danger-bg);color:var(--danger-text)}
+.deadline-badge.due-soon{background:var(--warning-bg);color:var(--warning-text)}
+.project-progress{margin:0 0 15px;color:var(--text-soft);font-size:11px;font-weight:600}
+.progress-track{height:6px;margin-top:6px;border-radius:9px;background:var(--surface-soft);overflow:hidden}
+.progress-track span{display:block;height:100%;border-radius:inherit;background:var(--success-dot)}

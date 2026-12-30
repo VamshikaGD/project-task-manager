@@ -14,6 +14,7 @@ import {
   updateProject,
   updateTask,
 } from "../api/client";
+import DeadlineLabel from "../components/DeadlineLabel";
 import ErrorState from "../components/ErrorState";
 import KanbanBoard from "../components/KanbanBoard";
 import LoadingState from "../components/LoadingState";
@@ -436,7 +437,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                     <div>
                       <h3>{task.title}</h3>
                       <p>{task.description || "No description provided."}</p>
-                      {task.due_date && <span className="due-date">◷ Due {new Date(`${task.due_date}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>}
+                      <DeadlineLabel task={task} />
                       <span
                         className={`priority-badge priority-${task.priority.toLowerCase()}`}
                       >

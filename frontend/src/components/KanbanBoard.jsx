@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { TASK_STATUSES, statusClass } from "../taskStatus";
+import DeadlineLabel from "./DeadlineLabel";
 
 // The card under the mouse, or null when the mouse is below the last card.
 function findBeforeId(column, mouseY) {
@@ -80,7 +81,7 @@ export default function KanbanBoard({ tasks, canDrag, canDelete, onMove, onDelet
                 <span className={`priority-badge priority-${task.priority.toLowerCase()}`}>{task.priority}</span>
                 <h3>{task.title}</h3>
                 <p>{task.description || "No description provided."}</p>
-                {task.due_date && <small className="due-date">◷ {new Date(`${task.due_date}T00:00:00`).toLocaleDateString()}</small>}
+                <DeadlineLabel task={task} />
                 <footer>
                   <span className="task-assignee" title={task.assignee_name || "Unassigned"}>
                     {task.assignee_name ? task.assignee_name.split(" ").map((part) => part[0]).join("").slice(0, 2) : "—"}
