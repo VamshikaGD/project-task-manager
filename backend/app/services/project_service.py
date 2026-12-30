@@ -1,7 +1,8 @@
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session, joinedload
 
 from app.database import utc_now
-from app.models import Employee, Project
+from app.models import Employee, Project, Task
 from app.schemas.project import ProjectCreate, ProjectUpdate
 from app.services.errors import ConflictError, NotFoundError
 
@@ -11,6 +12,18 @@ def list_projects(db: Session, archived: bool = False) -> list[Project]:
     if archived:
         return query.filter(Project.archived_at.is_not(None)).order_by(Project.archived_at.desc()).all()
     return query.filter(Project.archived_at.is_(None)).order_by(Project.created_at.desc()).all()
+
+
+def count_tasks(db: Session, employee_id: int | None = None) -> dict[int, tuple[int, int]]:
+    """Total and completed tasks by project id. With an employee, only their own tasks."""
+    query = db.query(
+        Task.project_id,
+        func.count(Task.id),
+        func.sum(case((Task.status == "Completed", 1), else_=0)),
+    )
+    if employee_id is not None:
+        query = query.filter(Task.assignee_id == employee_id)
+    return {project_id: (total, completed) for project_id, total, completed in query.group_by(Task.project_id)}
 
 
 def ensure_not_archived(project: Project) -> None:

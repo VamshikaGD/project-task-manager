@@ -16,4 +16,5 @@ class DashboardRead(BaseModel):
     completed_tasks: int
     pending_tasks: int
     in_progress_tasks: int
+    review_tasks: int
     tasks_per_employee: list[EmployeeTaskCount]

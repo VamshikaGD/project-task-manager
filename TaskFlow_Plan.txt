@@ -137,17 +137,17 @@ editable again.
 ----------------------------------------------------------------------
 PHASE 5 - KANBAN BOARD
 Branch: feature/kanban-board
-[ ] (M) Add the "Review" status. Columns: To Do, In Progress, Review, Completed.
-[ ] (M) Update the allowed-status rule in existing PostgreSQL databases.
+[x] (M) Add the "Review" status. Columns: To Do, In Progress, Review, Completed.
+[x] (M) Update the allowed-status rule in existing PostgreSQL databases.
         For local SQLite: delete the local database and run the seed again.
-[ ] (M) Add a position to tasks.
-[ ] (M) Drag and drop between columns and within a column.
-[ ] (M) Save status and position in the backend.
-[ ] (M) Filter by assignee and priority.
-[ ] (M) Check permissions before accepting a move.
-[ ] (M) If a move fails, put the card back and show an error.
-[ ] (R) Overdue and "due soon" labels on tasks.
-[ ] (R) Progress bar on project cards: "6 of 10 tasks done".
+[x] (M) Add a position to tasks.
+[x] (M) Drag and drop between columns and within a column.
+[x] (M) Save status and position in the backend.
+[x] (M) Filter by assignee and priority.
+[x] (M) Check permissions before accepting a move.
+[x] (M) If a move fails, put the card back and show an error.
+[x] (R) Overdue and "due soon" labels on tasks.
+[x] (R) Progress bar on project cards: "6 of 10 tasks done".
         Employees see progress for their own tasks.
 Commits:
     feat: add review status and task position

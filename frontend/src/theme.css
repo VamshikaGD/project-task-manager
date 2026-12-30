@@ -19,6 +19,9 @@
   --warning-bg: #fff3d6;
   --warning-text: #7d5a0c;
   --warning-dot: #e8b446;
+  --review-bg: #e3f0ff;
+  --review-text: #1d5a9c;
+  --review-dot: #4a9be8;
   --danger-bg: #ffeeee;
   --danger-text: #b02a2a;
   --danger-border: #fecaca;
@@ -39,6 +42,8 @@
   --success-text: #8be0b4;
   --warning-bg: #40330f;
   --warning-text: #f2cb74;
+  --review-bg: #16324f;
+  --review-text: #8ec6ff;
   --danger-bg: #46201f;
   --danger-text: #ffa3a3;
   --danger-border: #6b3030;

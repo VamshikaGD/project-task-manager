@@ -5,12 +5,14 @@ from app.database import get_db
 from app.schemas.project import (
     ProjectCreate,
     ProjectDetail,
+    ProjectListItem,
     ProjectRead,
     ProjectUpdate,
 )
 from app.services import ConflictError, NotFoundError
 from app.services.project_service import (
     archive_project,
+    count_tasks,
     create_project,
     delete_project,
     get_project,
@@ -18,14 +20,14 @@ from app.services.project_service import (
     restore_project,
     update_project,
 )
-from app.models import Employee, Task
+from app.models import Employee
 from app.security import get_current_user, require_admin
 
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
 
-@router.get("", response_model=list[ProjectRead])
+@router.get("", response_model=list[ProjectListItem])
 def get_projects(
     archived: bool = False,
     db: Session = Depends(get_db),
@@ -33,15 +35,17 @@ def get_projects(
 ):
     projects = list_projects(db, archived)
     if user.role == "admin":
-        return projects
-    assigned = {
-        project_id
-        for (project_id,) in db.query(Task.project_id)
-        .filter(Task.assignee_id == user.id)
-        .distinct()
-        .all()
-    }
-    return [project for project in projects if project.id in assigned]
+        counts = count_tasks(db)
+    else:
+        counts = count_tasks(db, user.id)
+        projects = [project for project in projects if project.id in counts]
+
+    items = []
+    for project in projects:
+        total, completed = counts.get(project.id, (0, 0))
+        details = ProjectRead.model_validate(project).model_dump()
+        items.append(ProjectListItem(**details, total_tasks=total, completed_tasks=completed))
+    return items
 
 
 @router.post("", response_model=ProjectRead, status_code=status.HTTP_201_CREATED)

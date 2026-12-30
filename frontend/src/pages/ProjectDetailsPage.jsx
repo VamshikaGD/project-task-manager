@@ -9,16 +9,21 @@ import {
   getProject,
   getProjectTasks,
   getTaskActivity,
+  moveTask,
   restoreProject,
   updateProject,
   updateTask,
 } from "../api/client";
+import DeadlineLabel from "../components/DeadlineLabel";
 import ErrorState from "../components/ErrorState";
+import KanbanBoard from "../components/KanbanBoard";
 import LoadingState from "../components/LoadingState";
 import ProjectForm from "../components/ProjectForm";
+import StatusOptions from "../components/StatusOptions";
 import TaskForm from "../components/TaskForm";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
+import { statusClass, statusLabel } from "../taskStatus";
 
 export default function ProjectDetailsPage({ projectId, onBack }) {
   const { user } = useAuth();
@@ -35,6 +40,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
   const [filters, setFilters] = useState({
     status: "",
     assignee_id: "",
+    priority: "",
     search: "",
     sort_by: "created_at",
     sort_order: "desc",
@@ -44,7 +50,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
   const [taskError, setTaskError] = useState("");
   const [statusUpdatingId, setStatusUpdatingId] = useState(null);
   const [view, setView] = useState("list");
-  const [draggingId, setDraggingId] = useState(null);
+  const [moving, setMoving] = useState(false);
   const [expandedTimelineId, setExpandedTimelineId] = useState(null);
   const [activityByTask, setActivityByTask] = useState({});
 
@@ -62,8 +68,8 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
     }
   }
 
-  async function loadTasks(nextFilters = filters) {
-    setTaskLoading(true);
+  async function loadTasks(nextFilters = filters, showLoading = true) {
+    setTaskLoading(showLoading);
     setTaskError("");
     try {
       setTasks(await getProjectTasks(projectId, nextFilters));
@@ -157,11 +163,17 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
     loadTasks(nextFilters);
   }
 
+  function showBoard() {
+    setView("board");
+    // The board already has one column for each status.
+    if (filters.status) updateFilter("status", "");
+  }
+
   async function handleQuickStatus(taskId, status) {
     setStatusUpdatingId(taskId);
     try {
       await updateTask(taskId, { status });
-      showToast(`Task moved to ${status}`);
+      showToast(`Task moved to ${statusLabel(status)}`);
       await loadTasks();
     } catch (requestError) {
       showToast(requestError.message, "error");
@@ -181,11 +193,25 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
     }
   }
 
-  async function handleDrop(status) {
-    if (!draggingId) return;
-    const task = tasks.find((item) => item.id === draggingId);
-    setDraggingId(null);
-    if (task && task.status !== status) await handleQuickStatus(task.id, status);
+  async function handleMove(task, status, beforeId) {
+    const previousTasks = tasks;
+    const column = tasks.filter((item) => item.status === status && item.id !== task.id);
+    const before = column.find((item) => item.id === beforeId);
+    const position = before ? before.position - 0.5 : Math.max(-1, ...column.map((item) => item.position)) + 1;
+
+    // Show the card in its new place now, and put it back if saving fails.
+    setMoving(true);
+    setTasks(tasks.map((item) => (item.id === task.id ? { ...item, status, position } : item)));
+    try {
+      await moveTask(task.id, { status, before_id: beforeId });
+      if (task.status !== status) showToast(`Task moved to ${statusLabel(status)}`);
+      await loadTasks(filters, false);
+    } catch (requestError) {
+      setTasks(previousTasks);
+      showToast(requestError.message, "error");
+    } finally {
+      setMoving(false);
+    }
   }
 
   async function toggleTimeline(taskId) {
@@ -276,7 +302,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
           <section>
             <div className="section-header">
               <h2>Tasks</h2>
-              <div className="section-tools"><div className="view-switch"><button type="button" className={view === "list" ? "selected" : ""} onClick={() => setView("list")}>☷ List</button><button type="button" className={view === "board" ? "selected" : ""} onClick={() => setView("board")}>▦ Board</button></div>{user.role === "admin" && !isArchived && <button type="button" className="primary-button" onClick={() => setShowTaskForm(true)}>
+              <div className="section-tools"><div className="view-switch"><button type="button" className={view === "list" ? "selected" : ""} onClick={() => setView("list")}>☷ List</button><button type="button" className={view === "board" ? "selected" : ""} onClick={showBoard}>▦ Board</button></div>{user.role === "admin" && !isArchived && <button type="button" className="primary-button" onClick={() => setShowTaskForm(true)}>
                 ＋ New task
               </button>}
               </div>
@@ -320,7 +346,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
             )}
 
             <div className="task-controls">
-              <label>
+              {view === "list" && <label>
                 Status
                 <select
                   value={filters.status}
@@ -329,11 +355,9 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                   }
                 >
                   <option value="">All statuses</option>
-                  <option value="Todo">Todo</option>
-                  <option value="In Progress">In Progress</option>
-                  <option value="Completed">Completed</option>
+                  <StatusOptions />
                 </select>
-              </label>
+              </label>}
               {user.role === "admin" && <label>
                 Assignee
                 <select
@@ -351,6 +375,20 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                 </select>
               </label>}
               <label>
+                Priority
+                <select
+                  value={filters.priority}
+                  onChange={(event) =>
+                    updateFilter("priority", event.target.value)
+                  }
+                >
+                  <option value="">All priorities</option>
+                  <option value="High">High</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Low">Low</option>
+                </select>
+              </label>
+              <label>
                 Search
                 <input
                   value={filters.search}
@@ -360,7 +398,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                   placeholder="Title or keyword"
                 />
               </label>
-              <label>
+              {view === "list" && <label>
                 Sort
                 <select
                   value={`${filters.sort_by}:${filters.sort_order}`}
@@ -382,7 +420,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                   <option value="priority:desc">Priority: high to low</option>
                   <option value="priority:asc">Priority: low to high</option>
                 </select>
-              </label>
+              </label>}
             </div>
 
             {taskLoading && <LoadingState label="Loading tasks..." />}
@@ -399,7 +437,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                     <div>
                       <h3>{task.title}</h3>
                       <p>{task.description || "No description provided."}</p>
-                      {task.due_date && <span className="due-date">◷ Due {new Date(`${task.due_date}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>}
+                      <DeadlineLabel task={task} />
                       <span
                         className={`priority-badge priority-${task.priority.toLowerCase()}`}
                       >
@@ -408,7 +446,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                     </div>
                     <div className="task-actions">
                       <select
-                        className={`status status-${task.status.toLowerCase().replace(" ", "-")}`}
+                        className={`status status-${statusClass(task.status)}`}
                         value={task.status}
                         disabled={isArchived || statusUpdatingId === task.id}
                         aria-label={`Status for ${task.title}`}
@@ -416,9 +454,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                           handleQuickStatus(task.id, event.target.value)
                         }
                       >
-                        <option value="Todo">Todo</option>
-                        <option value="In Progress">In Progress</option>
-                        <option value="Completed">Completed</option>
+                        <StatusOptions />
                       </select>
                       {user.role === "admin" && !isArchived && <button
                         type="button"
@@ -434,7 +470,15 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                 ))}
               </div>
             )}
-            {!taskLoading && !taskError && tasks.length > 0 && view === "board" && <div className="kanban-board">{["Todo", "In Progress", "Completed"].map((status) => <section key={status} className="kanban-column" onDragOver={(event) => event.preventDefault()} onDrop={() => handleDrop(status)}><header><span className={`column-dot dot-${status.toLowerCase().replace(" ", "-")}`} />{status}<span className="column-count">{tasks.filter((task) => task.status === status).length}</span></header>{tasks.filter((task) => task.status === status).map((task) => <article className={`kanban-card ${draggingId === task.id ? "is-dragging" : ""}`} key={task.id} draggable={!isArchived} onDragStart={() => setDraggingId(task.id)} onDragEnd={() => setDraggingId(null)}><span className={`priority-badge priority-${task.priority.toLowerCase()}`}>{task.priority}</span><h3>{task.title}</h3><p>{task.description || "No description provided."}</p>{task.due_date && <small className="due-date">◷ {new Date(`${task.due_date}T00:00:00`).toLocaleDateString()}</small>}<footer><span className="task-assignee">{task.assignee_name ? task.assignee_name.split(" ").map((part) => part[0]).join("").slice(0, 2) : "—"}</span>{user.role === "admin" && !isArchived && <button type="button" className="delete-task" aria-label={`Delete ${task.title}`} onClick={() => handleDeleteTask(task)}>×</button>}</footer></article>)}</section>)}</div>}
+            {!taskLoading && !taskError && tasks.length > 0 && view === "board" && (
+              <KanbanBoard
+                tasks={tasks}
+                canDrag={!isArchived && !moving}
+                canDelete={user.role === "admin" && !isArchived}
+                onMove={handleMove}
+                onDelete={handleDeleteTask}
+              />
+            )}
           </section>
         </>
       )}

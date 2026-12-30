@@ -53,5 +53,10 @@ class ProjectRead(BaseModel):
         return value.replace(tzinfo=timezone.utc) if value else None
 
 
+class ProjectListItem(ProjectRead):
+    total_tasks: int
+    completed_tasks: int
+
+
 class ProjectDetail(ProjectRead):
     tasks: list[TaskRead]

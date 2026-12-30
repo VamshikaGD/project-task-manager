@@ -67,6 +67,10 @@ export default function DashboardPage({ onBack }) {
               <span>In progress</span>
               <strong>{dashboard.in_progress_tasks}</strong>
             </article>
+            <article>
+              <span>Review</span>
+              <strong>{dashboard.review_tasks}</strong>
+            </article>
           </section>
 
           <section className="employee-section">

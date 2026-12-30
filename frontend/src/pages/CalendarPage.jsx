@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { getCalendarTasks } from "../api/client";
 import ErrorState from "../components/ErrorState";
 import LoadingState from "../components/LoadingState";
+import { statusClass, statusLabel } from "../taskStatus";
 
 const iso = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 const monday = (date) => {
@@ -69,8 +70,8 @@ export default function CalendarPage({ onOpenProject }) {
       {!loading && !error && <><div className={`calendar-grid ${view === "day" ? "calendar-day" : ""}`}>{view !== "day" && ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => <div key={day} className="calendar-weekday">{day}</div>)}{days.map((day) => {
         const dayTasks = tasks.filter((task) => task.due_date === iso(day));
         const outsideMonth = view === "month" && day.getMonth() !== cursor.getMonth();
-        return <section key={iso(day)} className={`calendar-cell ${outsideMonth ? "outside-month" : ""} ${iso(day) === iso(new Date()) ? "is-today" : ""}`}><header><span className="calendar-date">{view === "day" ? day.toLocaleDateString(undefined, { weekday: "short", day: "numeric" }) : day.getDate()}</span>{dayTasks.length > 0 && <span className="calendar-count">{dayTasks.length}</span>}</header>{dayTasks.map((task) => <button type="button" key={task.id} className={`calendar-task task-${task.status.toLowerCase().replace(" ", "-")}`} onClick={() => onOpenProject(task.project_id)} title={`${task.title} · ${task.status}`}><span>{task.title}</span></button>)}{dayTasks.length === 0 && view === "day" && <span className="calendar-empty">Nothing due today</span>}</section>;
-      })}</div><div className="calendar-legend"><span><i className="legend-todo"/>Todo</span><span><i className="legend-progress"/>In progress</span><span><i className="legend-completed"/>Completed</span><span className="calendar-total">{tasks.length} deadlines in view</span></div></>}
+        return <section key={iso(day)} className={`calendar-cell ${outsideMonth ? "outside-month" : ""} ${iso(day) === iso(new Date()) ? "is-today" : ""}`}><header><span className="calendar-date">{view === "day" ? day.toLocaleDateString(undefined, { weekday: "short", day: "numeric" }) : day.getDate()}</span>{dayTasks.length > 0 && <span className="calendar-count">{dayTasks.length}</span>}</header>{dayTasks.map((task) => <button type="button" key={task.id} className={`calendar-task task-${statusClass(task.status)}`} onClick={() => onOpenProject(task.project_id)} title={`${task.title} · ${statusLabel(task.status)}`}><span>{task.title}</span></button>)}{dayTasks.length === 0 && view === "day" && <span className="calendar-empty">Nothing due today</span>}</section>;
+      })}</div><div className="calendar-legend"><span><i className="legend-todo"/>To Do</span><span><i className="legend-progress"/>In progress</span><span><i className="legend-review"/>Review</span><span><i className="legend-completed"/>Completed</span><span className="calendar-total">{tasks.length} deadlines in view</span></div></>}
     </section>
   </main>;
 }

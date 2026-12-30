@@ -1,11 +1,11 @@
 from datetime import date
 
-from sqlalchemy import case, or_
+from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import Employee, Project, Task, TaskActivity
-from app.schemas.task import TaskCreate, TaskUpdate
-from app.services.errors import NotFoundError
+from app.schemas.task import TaskCreate, TaskMove, TaskUpdate
+from app.services.errors import ConflictError, NotFoundError
 from app.services.project_service import ensure_not_archived
 
 
@@ -30,6 +30,16 @@ def _get_task(db: Session, task_id: int) -> Task:
     return task
 
 
+def _next_position(db: Session, project_id: int, status: str) -> int:
+    """Position after the last card of a board column."""
+    last = (
+        db.query(func.max(Task.position))
+        .filter(Task.project_id == project_id, Task.status == status)
+        .scalar()
+    )
+    return 0 if last is None else last + 1
+
+
 def create_task(db: Session, project_id: int, data: TaskCreate) -> Task:
     ensure_not_archived(_get_project(db, project_id))
     if data.assignee_id is not None:
@@ -42,6 +52,7 @@ def create_task(db: Session, project_id: int, data: TaskCreate) -> Task:
         description=data.description,
         status=data.status,
         priority=data.priority,
+        position=_next_position(db, project_id, data.status),
         due_date=data.due_date,
     )
     db.add(task)
@@ -62,6 +73,9 @@ def update_task(db: Session, task_id: int, data: TaskUpdate) -> Task:
     if "assignee_id" in values and values["assignee_id"] is not None:
         _get_employee(db, values["assignee_id"])
 
+    if "status" in values and values["status"] != task.status:
+        task.position = _next_position(db, task.project_id, values["status"])
+
     changes = []
     for field, value in values.items():
         previous = getattr(task, field)
@@ -80,6 +94,46 @@ def update_task(db: Session, task_id: int, data: TaskUpdate) -> Task:
     db.refresh(task)
     for action, details in changes:
         _record_activity(db, task.id, action, details)
+    return task
+
+
+def move_task(db: Session, task_id: int, data: TaskMove) -> Task:
+    task = _get_task(db, task_id)
+    # Lock the project row, so two moves at the same time cannot mix up the order.
+    db.refresh(task.project, with_for_update=True)
+    db.refresh(task)
+    ensure_not_archived(task.project)
+
+    # Always use the whole column, including cards the user's filter hides.
+    column = (
+        db.query(Task)
+        .filter(Task.project_id == task.project_id, Task.status == data.status, Task.id != task.id)
+        .order_by(Task.position, Task.id)
+        .all()
+    )
+    index = len(column)
+    if data.before_id is not None:
+        ids = [card.id for card in column]
+        if data.before_id not in ids:
+            raise ConflictError("The board has changed. Reload the page and try again")
+        index = ids.index(data.before_id)
+    column.insert(index, task)
+
+    previous = task.status
+    task.status = data.status
+    for position, card in enumerate(column):
+        if card is task:
+            task.position = position
+        elif card.position != position:
+            # Moving one card is not an update of the others, so keep their updated_at.
+            db.query(Task).filter(Task.id == card.id).update(
+                {Task.position: position, Task.updated_at: Task.updated_at},
+                synchronize_session=False,
+            )
+    db.commit()
+    if previous != data.status:
+        _record_activity(db, task.id, "status", f"Status changed from {previous} to {data.status}")
+    db.refresh(task)
     return task
 
 
@@ -125,6 +179,7 @@ def list_tasks(
     search: str | None,
     sort_by: str,
     sort_order: str,
+    priority: str | None = None,
 ) -> list[Task]:
     _get_project(db, project_id)
     if assignee_id is not None:
@@ -139,6 +194,8 @@ def list_tasks(
         query = query.filter(Task.status == status)
     if assignee_id is not None:
         query = query.filter(Task.assignee_id == assignee_id)
+    if priority is not None:
+        query = query.filter(Task.priority == priority)
     if search:
         pattern = f"%{search.strip()}%"
         query = query.filter(
