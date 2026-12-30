@@ -1,12 +1,22 @@
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
-from app.models import Project
+from app.database import utc_now
+from app.models import Employee, Project
 from app.schemas.project import ProjectCreate, ProjectUpdate
-from app.services.errors import NotFoundError
+from app.services.errors import ConflictError, NotFoundError
 
 
-def list_projects(db: Session) -> list[Project]:
-    return db.query(Project).order_by(Project.created_at.desc()).all()
+def list_projects(db: Session, archived: bool = False) -> list[Project]:
+    query = db.query(Project).options(joinedload(Project.archived_by_user))
+    if archived:
+        return query.filter(Project.archived_at.is_not(None)).order_by(Project.archived_at.desc()).all()
+    return query.filter(Project.archived_at.is_(None)).order_by(Project.created_at.desc()).all()
+
+
+def ensure_not_archived(project: Project) -> None:
+    """Every change to a project or its contents must call this first."""
+    if project.archived_at is not None:
+        raise ConflictError("This project is archived and read-only")
 
 
 def get_project(db: Session, project_id: int) -> Project:
@@ -28,6 +38,7 @@ def update_project(
     db: Session, project_id: int, data: ProjectUpdate
 ) -> Project:
     project = get_project(db, project_id)
+    ensure_not_archived(project)
     for field, value in data.model_dump(exclude_unset=True).items():
         setattr(project, field, value)
     db.commit()
@@ -35,7 +46,30 @@ def update_project(
     return project
 
 
+def archive_project(db: Session, project_id: int, user: Employee) -> Project:
+    project = get_project(db, project_id)
+    if project.archived_at is not None:
+        raise ConflictError("This project is already archived")
+    project.archived_at = utc_now()
+    project.archived_by = user.id
+    db.commit()
+    db.refresh(project)
+    return project
+
+
+def restore_project(db: Session, project_id: int) -> Project:
+    project = get_project(db, project_id)
+    if project.archived_at is None:
+        raise ConflictError("This project is not archived")
+    project.archived_at = None
+    project.archived_by = None
+    db.commit()
+    db.refresh(project)
+    return project
+
+
 def delete_project(db: Session, project_id: int) -> None:
     project = get_project(db, project_id)
+    ensure_not_archived(project)
     db.delete(project)
     db.commit()
