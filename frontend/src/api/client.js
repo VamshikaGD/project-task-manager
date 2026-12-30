@@ -32,7 +32,10 @@ async function request(path, options = {}) {
     let message = `Request failed (${response.status})`;
     try {
       const body = await response.json();
-      message = body.detail || message;
+      // Validation errors arrive as a list, other errors as plain text.
+      message = Array.isArray(body.detail)
+        ? body.detail.map((item) => item.msg.replace("Value error, ", "")).join(". ")
+        : body.detail || message;
     } catch {
       // Keep the status-based message when the response is not JSON.
     }
@@ -63,6 +66,10 @@ export function getMe() {
 
 export function updateProfile(data) {
   return request("/auth/me", { method: "PATCH", body: JSON.stringify(data) });
+}
+
+export function changePassword(data) {
+  return request("/auth/change-password", { method: "POST", body: JSON.stringify(data) });
 }
 
 export function uploadProfilePicture(file) {

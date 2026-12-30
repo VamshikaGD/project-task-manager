@@ -49,7 +49,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Postman Admin\",\n  \"email\": \"{{accountEmail}}\",\n  \"password\": \"PostmanAdmin123!\",\n  \"role\": \"admin\"\n}"
+              "raw": "{\n  \"name\": \"Postman Admin\",\n  \"email\": \"{{accountEmail}}\",\n  \"password\": \"PostmanAdmin123!\",\n  \"designation\": \"Tester\",\n  \"role\": \"admin\"\n}"
             },
             "url": "{{baseUrl}}/employees"
           },
@@ -82,7 +82,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Postman Employee\",\n  \"email\": \"{{employeeEmail}}\",\n  \"password\": \"PostmanEmployee123!\"\n}"
+              "raw": "{\n  \"name\": \"Postman Employee\",\n  \"email\": \"{{employeeEmail}}\",\n  \"password\": \"PostmanEmployee123!\",\n  \"designation\": \"Tester\"\n}"
             },
             "url": "{{baseUrl}}/employees"
           },
@@ -477,7 +477,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Duplicate Employee\",\n  \"email\": \"{{employeeEmail}}\",\n  \"password\": \"PostmanEmployee123!\"\n}"
+              "raw": "{\n  \"name\": \"Duplicate Employee\",\n  \"email\": \"{{employeeEmail}}\",\n  \"password\": \"PostmanEmployee123!\",\n  \"designation\": \"Tester\"\n}"
             },
             "url": "{{baseUrl}}/employees"
           },
@@ -490,7 +490,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"   \",\n  \"email\": \"blank-name@example.com\",\n  \"password\": \"Password123!\"\n}"
+              "raw": "{\n  \"name\": \"   \",\n  \"email\": \"blank-name@example.com\",\n  \"password\": \"Password123!\",\n  \"designation\": \"Tester\"\n}"
             },
             "url": "{{baseUrl}}/employees"
           },
@@ -503,7 +503,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Blank Email\",\n  \"email\": \"   \",\n  \"password\": \"Password123!\"\n}"
+              "raw": "{\n  \"name\": \"Blank Email\",\n  \"email\": \"   \",\n  \"password\": \"Password123!\",\n  \"designation\": \"Tester\"\n}"
             },
             "url": "{{baseUrl}}/employees"
           },

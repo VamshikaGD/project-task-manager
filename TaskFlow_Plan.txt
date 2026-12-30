@@ -98,13 +98,13 @@ Done when: every page, including login, is readable in both modes.
 ----------------------------------------------------------------------
 PHASE 3 - PROFILE AND PASSWORD
 Branch: feature/profile-and-password
-[ ] (R) Redesign My Profile: photo, name, designation, department, email, role.
-[ ] (R) Name and designation are required, in the UI and the backend.
-[ ] (R) Users without a designation are asked to add it after login.
-[ ] (R) Designation is required when an admin creates an account.
-[ ] (R) Change password: current, new and confirm. At least 8 characters.
-[ ] (R) Changing the password logs out the user's other sessions.
-[ ] (R) Show/hide button on all password fields.
+[x] (R) Redesign My Profile: photo, name, designation, department, email, role.
+[x] (R) Name and designation are required, in the UI and the backend.
+[x] (R) Users without a designation are asked to add it after login.
+[x] (R) Designation is required when an admin creates an account.
+[x] (R) Change password: current, new and confirm. At least 8 characters.
+[x] (R) Changing the password logs out the user's other sessions.
+[x] (R) Show/hide button on all password fields.
 Commits:
     feat: require name and designation in profiles
     feat: add change password endpoint

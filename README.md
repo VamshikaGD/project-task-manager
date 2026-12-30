@@ -10,7 +10,7 @@ TaskFlow is a React and FastAPI project management app with role-aware admin and
 - Employee task list and dashboard scoped to the signed in employee.
 - Day, week, and month deadline calendar; team workload indicators; task activity history.
 - Admin employee account creation, role management, and account deactivation.
-- Self service profile edits and profile image uploads.
+- Self service profile edits, profile image uploads, and password changes.
 - Light and dark themes, saved in the browser, and pop-up messages for success and errors.
 - PostgreSQL support, with SQLite available for quick local exploration.
 - OpenAPI documentation, Postman collection, and automated role/auth checks.
@@ -118,6 +118,10 @@ the current session. An employee who opens the admin dashboard link is sent to
 the employee dashboard. Other forbidden role pages show an access denied
 screen, and unauthenticated navigation returns to login.
 
+Every account needs a name and a designation. Users without a designation are
+asked to add one after login. A new password must have at least 8 characters,
+and the current password must be entered to change it.
+
 ## API outline
 
 | Method | Endpoint | Access | Purpose |
@@ -127,6 +131,7 @@ screen, and unauthenticated navigation returns to login.
 | POST | `/auth/refresh` | Refresh cookie | Rotate session tokens |
 | POST | `/auth/switch-user` | Public | Verify another saved email/password and replace the browser session |
 | GET/PATCH | `/auth/me` | Signed in | Read or update own profile |
+| POST | `/auth/change-password` | Signed in | Change own password and log out the user's other sessions |
 | POST | `/auth/profile-picture` | Signed in | Upload PNG, JPEG, or WebP (2 MB max) |
 | GET/POST/PATCH | `/employees[/{id}]` | Admin | List, create, edit, promote, and deactivate accounts |
 | GET/POST/PATCH/DELETE | `/projects[/{id}]` | Admin writes; employee reads assigned projects | Project operations |

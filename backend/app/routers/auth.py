@@ -12,6 +12,7 @@ from app.models import AuthSession, Employee
 from app.schemas.auth import (
     LoginRequest,
     LoginResponse,
+    PasswordChange,
     ProfileUpdate,
     SwitchUserRequest,
     UserRead,
@@ -22,7 +23,9 @@ from app.security import (
     create_session,
     decode_token,
     get_current_user,
+    hash_password,
     issue_cookies,
+    revoke_other_sessions,
     revoke_session,
     verify_password,
     _token,
@@ -141,6 +144,25 @@ def update_my_profile(
     db.commit()
     db.refresh(user)
     return user
+
+
+@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(
+    data: PasswordChange,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: Employee = Depends(get_current_user),
+):
+    # 400, not 401: the session is valid, only the typed password is wrong.
+    if not verify_password(data.current_password, user.password_hash):
+        raise HTTPException(status_code=400, detail="Current password is incorrect")
+    if data.new_password == data.current_password:
+        raise HTTPException(status_code=400, detail="New password must be different")
+    user.password_hash = hash_password(data.new_password)
+    revoke_other_sessions(db, user.id, request.state.session_id)
+    db.commit()
+
+
 @router.post("/profile-picture", response_model=UserRead)
 async def upload_profile_picture(
     file: UploadFile,
