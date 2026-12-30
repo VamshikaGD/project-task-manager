@@ -83,11 +83,11 @@ return 403 for employees.
 ----------------------------------------------------------------------
 PHASE 2 - THEME AND POP-UP MESSAGES
 Branch: feature/theme-and-toasts
-[ ] (R) Move the main colours into CSS variables.
-[ ] (R) Light mode: sky blue background (#EAF6FF), white cards.
-[ ] (R) Dark mode: dark background, readable text and badges.
-[ ] (R) Sun/moon button in the top bar. Remember the choice.
-[ ] (R) Reusable pop-up message for success and errors,
+[x] (R) Move the main colours into CSS variables.
+[x] (R) Light mode: sky blue background (#EAF6FF), white cards.
+[x] (R) Dark mode: dark background, readable text and badges.
+[x] (R) Sun/moon button in the top bar. Remember the choice.
+[x] (R) Reusable pop-up message for success and errors,
         e.g. "Task moved to Review".
 Commits:
     refactor: move colours into CSS variables
