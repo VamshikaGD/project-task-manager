@@ -55,6 +55,12 @@ class TaskUpdate(BaseModel):
         return value
 
 
+class TaskMove(BaseModel):
+    status: TaskStatus
+    # The card to place this one in front of. Empty means the end of the column.
+    before_id: int | None = None
+
+
 class TaskRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

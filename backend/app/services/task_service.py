@@ -4,8 +4,8 @@ from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import Employee, Project, Task, TaskActivity
-from app.schemas.task import TaskCreate, TaskUpdate
-from app.services.errors import NotFoundError
+from app.schemas.task import TaskCreate, TaskMove, TaskUpdate
+from app.services.errors import ConflictError, NotFoundError
 from app.services.project_service import ensure_not_archived
 
 
@@ -94,6 +94,46 @@ def update_task(db: Session, task_id: int, data: TaskUpdate) -> Task:
     db.refresh(task)
     for action, details in changes:
         _record_activity(db, task.id, action, details)
+    return task
+
+
+def move_task(db: Session, task_id: int, data: TaskMove) -> Task:
+    task = _get_task(db, task_id)
+    # Lock the project row, so two moves at the same time cannot mix up the order.
+    db.refresh(task.project, with_for_update=True)
+    db.refresh(task)
+    ensure_not_archived(task.project)
+
+    # Always use the whole column, including cards the user's filter hides.
+    column = (
+        db.query(Task)
+        .filter(Task.project_id == task.project_id, Task.status == data.status, Task.id != task.id)
+        .order_by(Task.position, Task.id)
+        .all()
+    )
+    index = len(column)
+    if data.before_id is not None:
+        ids = [card.id for card in column]
+        if data.before_id not in ids:
+            raise ConflictError("The board has changed. Reload the page and try again")
+        index = ids.index(data.before_id)
+    column.insert(index, task)
+
+    previous = task.status
+    task.status = data.status
+    for position, card in enumerate(column):
+        if card is task:
+            task.position = position
+        elif card.position != position:
+            # Moving one card is not an update of the others, so keep their updated_at.
+            db.query(Task).filter(Task.id == card.id).update(
+                {Task.position: position, Task.updated_at: Task.updated_at},
+                synchronize_session=False,
+            )
+    db.commit()
+    if previous != data.status:
+        _record_activity(db, task.id, "status", f"Status changed from {previous} to {data.status}")
+    db.refresh(task)
     return task
 
 
