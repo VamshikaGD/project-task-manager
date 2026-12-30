@@ -1,0 +1,341 @@
+TASKFLOW - COMPLETE TASK PLAN
+Repo: https://github.com/VamshikaGD/project-task-manager
+Mark each task [x] when done.
+
+Labels:  (M) mandatory, from the assignment
+         (R) requested extra
+         (F) fix to existing code
+
+
+======================================================================
+1. RULES USED IN THE WHOLE APP
+======================================================================
+- Project members = all admins + employees with a task in that project.
+- Archived projects are read-only: tasks, issues and files can be viewed
+  and downloaded, but not added, changed or deleted until restored.
+- Admins can move any task. Employees can move only their own tasks.
+- Members can raise and comment on issues. Admins assign them.
+  The admin or the assignee changes the status.
+- Files: PNG, JPEG, WebP and PDF, up to 10 MB.
+  The uploader or an admin can delete a file.
+- Notifications refresh every 30 seconds. No WebSockets.
+- Nobody is notified about their own action.
+- "Due soon" = due within 3 days and not completed.
+  "Overdue" = due date has passed and not completed.
+- Permissions are always checked in the backend, not only in the UI.
+
+
+======================================================================
+2. ONE-TIME GIT SETUP
+======================================================================
+[ ] Create develop:
+      git switch main
+      git pull
+      git switch -c develop
+      git push -u origin develop
+[ ] On GitHub, protect main and develop: require a Pull Request.
+[ ] Add a teammate as collaborator so they can review.
+[ ] After Phase 0, make the automatic checks required on both branches.
+
+
+======================================================================
+3. PHASES
+======================================================================
+
+PHASE 0 - CLEANUP AND CHECKS
+Branch: chore/repo-cleanup
+[x] (F) Remove project.zip from Git.
+[x] (F) Add venv/ and backend/storage/ to .gitignore.
+[x] (F) Remove the README line saying users can sign up from the login page.
+Commits:
+    chore: remove project zip from repository
+    chore: ignore virtual environment and stored files
+    docs: correct account creation details
+
+Branch: chore/ci-checks
+[ ] (M) Add a GitHub Actions workflow that runs the backend tests and the
+        frontend build on every PR.
+Commit:
+    ci: run backend tests and frontend build on pull requests
+Done when: both PRs are merged and the checks show green.
+
+----------------------------------------------------------------------
+PHASE 1 - FIXES
+Branch: fix/session-and-navigation
+[ ] (R) Employee menu shows only Dashboard, My tasks, My projects, Calendar,
+        on every page. No Employees, Create employee or Create admin.
+[ ] (R) An employee opening the admin dashboard link goes to the employee
+        dashboard instead of "Access denied".
+[ ] (R) Remove the "All systems operational" text.
+[ ] (F) "Remember me" keeps the user logged in after a reload, even when
+        the 15-minute access token has expired.
+[ ] (F) Board cards show the assignee's initials.
+[ ] (F) Demo employees keep their department and designation.
+Commits:
+    fix: show the correct menu for employees
+    fix: redirect employees to their own dashboard
+    fix: refresh the session when the page reloads
+    fix: return assignee name with tasks
+    fix: save department and designation for demo employees
+Done when: an employee never sees an admin link, and admin APIs still
+return 403 for employees.
+
+----------------------------------------------------------------------
+PHASE 2 - THEME AND POP-UP MESSAGES
+Branch: feature/theme-and-toasts
+[ ] (R) Move the main colours into CSS variables.
+[ ] (R) Light mode: sky blue background (#EAF6FF), white cards.
+[ ] (R) Dark mode: dark background, readable text and badges.
+[ ] (R) Sun/moon button in the top bar. Remember the choice.
+[ ] (R) Reusable pop-up message for success and errors,
+        e.g. "Task moved to Review".
+Commits:
+    refactor: move colours into CSS variables
+    feat: add light and dark themes
+    feat: add pop-up messages
+Done when: every page, including login, is readable in both modes.
+
+----------------------------------------------------------------------
+PHASE 3 - PROFILE AND PASSWORD
+Branch: feature/profile-and-password
+[ ] (R) Redesign My Profile: photo, name, designation, department, email, role.
+[ ] (R) Name and designation are required, in the UI and the backend.
+[ ] (R) Users without a designation are asked to add it after login.
+[ ] (R) Designation is required when an admin creates an account.
+[ ] (R) Change password: current, new and confirm. At least 8 characters.
+[ ] (R) Changing the password logs out the user's other sessions.
+[ ] (R) Show/hide button on all password fields.
+Commits:
+    feat: require name and designation in profiles
+    feat: add change password endpoint
+    feat: redesign profile page
+    feat: add show and hide password button
+    test: cover password change
+Done when: a wrong current password is rejected, the old password stops
+working and the new one works.
+
+----------------------------------------------------------------------
+PHASE 4 - PROJECT ARCHIVE AND RESTORE
+Branch: feature/project-archive
+[ ] (M) Add archived_at and archived_by to projects.
+[ ] (M) Admin can archive and restore a project.
+[ ] (M) Hide archived projects from the active list.
+[ ] (M) Separate Archived tab showing who archived it and when.
+[ ] (M) Block new tasks and changes in archived projects (backend).
+[ ] (M) Show a read-only banner on archived projects.
+[ ] (M) Explain in the README how existing tasks are handled.
+Commits:
+    feat: add archive fields to projects
+    feat: add archive and restore endpoints
+    feat: add archived projects tab
+    test: block changes in archived projects
+    docs: describe archived project rules
+Done when: archiving deletes nothing, and restoring makes the project
+editable again.
+
+----------------------------------------------------------------------
+PHASE 5 - KANBAN BOARD
+Branch: feature/kanban-board
+[ ] (M) Add the "Review" status. Columns: To Do, In Progress, Review, Completed.
+[ ] (M) Update the allowed-status rule in existing PostgreSQL databases.
+        For local SQLite: delete the local database and run the seed again.
+[ ] (M) Add a position to tasks.
+[ ] (M) Drag and drop between columns and within a column.
+[ ] (M) Save status and position in the backend.
+[ ] (M) Filter by assignee and priority.
+[ ] (M) Check permissions before accepting a move.
+[ ] (M) If a move fails, put the card back and show an error.
+[ ] (R) Overdue and "due soon" labels on tasks.
+[ ] (R) Progress bar on project cards: "6 of 10 tasks done".
+        Employees see progress for their own tasks.
+Commits:
+    feat: add review status and task position
+    feat: add move task endpoint
+    feat: add four column board with drag and drop
+    feat: add assignee and priority filters
+    feat: add deadline labels and project progress
+    test: cover task move permissions
+Done when: the card order stays the same after a reload, and an employee
+cannot move another person's task.
+
+----------------------------------------------------------------------
+PHASE 6 - NOTIFICATIONS
+Branch: feature/notifications
+[ ] (M) Create the notifications table: user, message, link, read time, created time.
+[ ] (M) One shared notify() function used by every feature.
+[ ] (M) Notify an employee when a task is assigned or reassigned to them.
+[ ] (M) Notify admins and the assignee when a task's status changes.
+[ ] (M) Bell with unread count.
+[ ] (M) Notification history page.
+[ ] (M) Mark one or all as read.
+[ ] (M) Users can only see and change their own notifications.
+Commits:
+    feat: add notifications table and service
+    feat: notify users about task changes
+    feat: add notification endpoints
+    feat: add notification bell and history page
+    test: keep notifications private to each user
+Done when: opening another user's notification is refused by the backend.
+Note: issue and mention notifications are added in Phase 7.
+
+----------------------------------------------------------------------
+PHASE 7 - ISSUE MANAGEMENT
+Branch: feature/issue-management
+[ ] (M) Create tables for issues, issue comments and issue activity.
+[ ] (M) Fields: title, description, reporter, assignee, severity, status,
+        created and updated time, optional linked task.
+[ ] (M) Severity: Critical, High, Medium, Low.
+[ ] (M) Status: Open, In Progress, Resolved, Closed.
+[ ] (M) Reopen button for resolved and closed issues (reporter, assignee, admin).
+[ ] (M) Project members can raise issues. The linked task must belong to
+        the same project.
+[ ] (M) Issues tab in the project and an issue detail page.
+[ ] (M) Comments with @mentions of project members.
+[ ] (M) Activity history for every change.
+[ ] (M) Notify project members when an issue is raised, the assignee when
+        it is assigned, and a user when they are mentioned.
+Commits:
+    feat: add issue tables
+    feat: add issue endpoints and permissions
+    feat: add issue comments, mentions and history
+    feat: notify members about issues
+    feat: add issues tab and detail page
+    test: cover issue permissions and reopening
+Done when: an issue can go Open > In Progress > Resolved > Closed > Open,
+and every step appears in its history.
+
+----------------------------------------------------------------------
+PHASE 8 - ATTACHMENTS
+Branch: feature/attachments
+[ ] (M) Create the attachments table: project, optional task, name, type,
+        size, storage key, uploader, upload date.
+[ ] (M) Store files in backend/storage/ under random names, not in the
+        database and not in the public uploads folder.
+[ ] (M) Add a Docker volume for storage in both compose files.
+[ ] (M) Upload to a project or a task.
+[ ] (M) Check the size and real file contents on the server.
+        Do not trust the filename or the browser's file type.
+[ ] (M) Show name, type, size, uploader and upload date.
+[ ] (M) Preview images. Download files only after a permission check.
+[ ] (M) Employees can open files on their projects and their own tasks only.
+[ ] (M) Uploader or admin can delete. Delete the stored file too, including
+        when its task or project is deleted.
+Commits:
+    feat: add attachments table and file storage
+    feat: validate and upload files
+    feat: add download and delete endpoints
+    feat: add files tab and image preview
+    test: reject fake, oversized and unauthorised files
+Done when: a text file renamed to photo.png is rejected.
+
+----------------------------------------------------------------------
+PHASE 9 - DASHBOARDS
+Branch: feature/dashboard
+[ ] (R) Admin: totals for projects, tasks, overdue tasks and open issues.
+[ ] (R) Admin: task status chart, project progress and team workload.
+[ ] (R) Employee: greeting, own totals, due soon and overdue tasks,
+        own progress and recent notifications.
+[ ] (R) Leave archived projects out of the totals.
+[ ] (R) Check the layout on mobile and in both themes.
+Commits:
+    feat: extend dashboard data
+    feat: redesign admin dashboard
+    feat: redesign employee dashboard
+    test: cover dashboard totals
+Done when: the numbers match the task and issue lists.
+
+----------------------------------------------------------------------
+PHASE 10 - DOCUMENTATION AND RELEASE
+Branch: docs/final-documentation
+[ ] (M) Update the README: features, rules, setup, API list, data model.
+[ ] (M) Update the Postman collection.
+[ ] (R) Add demo projects, tasks and issues.
+[ ] (M) Test the full app with Docker, as admin and as employee.
+[ ] (M) Check that no secrets or uploaded files are in Git.
+[ ] (M) Open the final PR: develop into main.
+Commits:
+    docs: update README and API list
+    docs: update Postman collection
+    feat: add demo project data
+Done when: a fresh clone runs using only the README steps.
+
+
+======================================================================
+4. GIT STEPS FOR EVERY BRANCH
+======================================================================
+1. Start from the latest develop:
+      git switch develop
+      git pull
+      git switch -c <branch-name>
+
+2. Make small commits:
+      git status
+      git add <files>
+      git commit -m "feat: short description"
+
+3. Push regularly:
+      git push -u origin <branch-name>
+
+4. Before the PR, get the latest develop and run the tests:
+      git fetch origin
+      git merge origin/develop
+
+5. Open a PR into develop. Never commit directly to main or develop.
+6. Get a review, fix the comments and wait for green checks.
+7. Merge with "Create a merge commit", then delete the branch.
+
+Commit types: feat, fix, test, docs, refactor, chore, ci
+
+PR TEMPLATE
+    Summary:      What changed and why
+    How it works: Main files, tables and endpoints
+    Testing:      Test results and manual checks
+    Screenshots:  Before and after, for UI changes
+
+
+======================================================================
+5. GIT SKILLS TO DEMONSTRATE
+======================================================================
+[ ] Create and switch branches (every phase)
+      git switch -c feature/example
+      git switch develop
+
+[ ] Merge or rebase from develop (any phase)
+      git fetch origin
+      git merge origin/develop
+    Rebase alternative, only on a branch nobody else uses:
+      git rebase origin/develop
+
+[ ] Resolve a merge conflict (Phase 2)
+    Change the same README line on two branches and merge the first.
+    Then merge develop into the second, and:
+      - edit the file and remove the <<<<<<<, ======= and >>>>>>> markers
+      - git add README.md
+      - git commit
+    Explain in the PR which version you kept and why.
+
+[ ] Revert a commit safely (Phase 4, on branch practice/revert)
+      git log --oneline
+      git revert <commit-id>
+    Why: it undoes the change with a new commit and keeps the history.
+
+[ ] Cherry-pick a commit (Phase 5)
+      git switch <target-branch>
+      git cherry-pick <commit-id>
+    Why: it copies one needed fix without merging the whole branch.
+
+[ ] Review a teammate's PR (from Phase 1)
+    Name the file and line, explain the problem and suggest a fix.
+
+
+======================================================================
+6. FINAL CHECKLIST
+======================================================================
+[ ] All five modules work: notifications, Kanban, archive, attachments, issues
+[ ] All requested extras and fixes work
+[ ] All tests and PR checks pass
+[ ] Every feature came through its own branch and PR
+[ ] At least one teammate's PR reviewed
+[ ] Conflict, revert and cherry-pick done, and can be explained
+[ ] No passwords, keys, .env or uploaded files in Git
+[ ] Each feature can be explained as: table > API route > page
