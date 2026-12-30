@@ -54,10 +54,15 @@ function AppContent() {
     ? (isDashboard ? "employee-dashboard" : isTasks ? "employee-tasks" : isCalendar ? "calendar" : "projects")
     : isEmployees ? "employees" : isCreateEmployee ? "create-employee" : isCreateAdmin ? "create-admin" : isDashboard ? "dashboard" : isCalendar ? "calendar" : "projects";
 
+  const isWrongDashboard = user?.role === "employee" && hash === "#/dashboard";
+
   useEffect(() => {
     if (!user) return;
     if (hash === "#/login" || hash === "#") {
       window.location.hash = user.role === "admin" ? "#/dashboard" : "#/employee/dashboard";
+    } else if (isWrongDashboard) {
+      // replace() keeps the admin link out of the history, so Back still works.
+      window.location.replace("#/employee/dashboard");
     }
   }, [hash, user]);
 
@@ -66,7 +71,7 @@ function AppContent() {
     if (hash !== "#/login") window.history.replaceState(null, "", `${window.location.pathname}#/login`);
     return <Login/>;
   }
-  if (hash === "#/login" || hash === "#") return <div className="auth-loading"><span className="spinner"/>Opening your dashboard…</div>;
+  if (hash === "#/login" || hash === "#" || isWrongDashboard) return <div className="auth-loading"><span className="spinner"/>Opening your dashboard…</div>;
 
   const isEmployeeRoute = hash.startsWith("#/employee/");
   const isAdminRoute = hash === "#/dashboard" || hash.startsWith("#/admin") || isEmployees;

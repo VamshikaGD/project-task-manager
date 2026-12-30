@@ -1,7 +1,7 @@
 from datetime import date
 
 from sqlalchemy import case, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.models import Employee, Project, Task, TaskActivity
 from app.schemas.task import TaskCreate, TaskUpdate
@@ -99,6 +99,7 @@ def list_task_activity(db: Session, task_id: int) -> list[TaskActivity]:
 def list_calendar_tasks(db: Session, from_date: date, to_date: date) -> list[Task]:
     return (
         db.query(Task)
+        .options(joinedload(Task.assignee))
         .filter(Task.due_date.is_not(None), Task.due_date >= from_date, Task.due_date <= to_date)
         .order_by(Task.due_date.asc(), Task.priority.asc())
         .all()
@@ -124,7 +125,11 @@ def list_tasks(
     if assignee_id is not None:
         _get_employee(db, assignee_id)
 
-    query = db.query(Task).filter(Task.project_id == project_id)
+    query = (
+        db.query(Task)
+        .options(joinedload(Task.assignee))
+        .filter(Task.project_id == project_id)
+    )
     if status is not None:
         query = query.filter(Task.status == status)
     if assignee_id is not None:

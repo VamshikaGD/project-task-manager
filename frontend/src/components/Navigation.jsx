@@ -1,5 +1,8 @@
+import { useAuth } from "../context/AuthContext";
+
 export default function Navigation({ activePage }) {
-  const isEmployee = activePage.startsWith("employee-");
+  const { user } = useAuth();
+  const isEmployee = user.role === "employee";
   const links = isEmployee
     ? [
         ["employee-dashboard", "#/employee/dashboard", "Dashboard"],
@@ -25,7 +28,6 @@ export default function Navigation({ activePage }) {
     <nav className="navigation" aria-label="Main navigation">
       {links.map(([page, href, label]) => <a key={page} href={href} className={activePage === page ? "active" : ""} aria-current={activePage === page ? "page" : undefined}>{label}</a>)}
     </nav>
-      <div className="sidebar-foot"><span className="online-dot" /> All systems operational</div>
       <div className="profile-chip"><span className="avatar">TF</span><span><strong>TaskFlow</strong><small>Secure workspace</small></span></div>
     </aside>
   );

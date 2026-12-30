@@ -50,6 +50,10 @@ class Task(Base):
         order_by="TaskActivity.created_at",
     )
 
+    @property
+    def assignee_name(self) -> str | None:
+        return self.assignee.name if self.assignee else None
+
     __table_args__ = (
         CheckConstraint(
             "status IN ('Todo', 'In Progress', 'Completed')",

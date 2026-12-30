@@ -61,6 +61,7 @@ class TaskRead(BaseModel):
     id: int
     project_id: int
     assignee_id: int | None
+    assignee_name: str | None
     title: str
     description: str | None
     status: TaskStatus
