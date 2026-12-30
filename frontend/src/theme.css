@@ -1,0 +1,25 @@
+/* All main colours live here. Every other CSS file uses these names. */
+:root {
+  color-scheme: light;
+  --bg: #f7f8fa;
+  --surface: #ffffff;
+  --surface-soft: #f0f4f9;
+  --border: #dfe6ee;
+  --text: #20232e;
+  --text-soft: #4d4e59;
+  --text-muted: #5b6275;
+  --primary: #5b5be9;
+  --primary-hover: #4949d3;
+  --primary-soft: #eeedff;
+  --primary-text: #4a45c4;
+  --on-primary: #ffffff;
+  --success-bg: #e4f6ec;
+  --success-text: #25704d;
+  --success-dot: #55b88a;
+  --warning-bg: #fff3d6;
+  --warning-text: #7d5a0c;
+  --warning-dot: #e8b446;
+  --danger-bg: #ffeeee;
+  --danger-text: #b02a2a;
+  --danger-border: #fecaca;
+}
