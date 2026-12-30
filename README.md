@@ -6,7 +6,9 @@ TaskFlow is a React and FastAPI project management app with role-aware admin and
 
 - Email-and-password authentication with HttpOnly cookie sessions.
 - Admin and employee roles enforced by backend dependencies and resource ownership checks.
-- Project and task management, assignment, task status changes, filtering, and a draggable Kanban view.
+- Project and task management, assignment, task status changes, filtering, and progress on project cards.
+- Four column Kanban board with drag and drop. Status and card order are saved.
+- Overdue and due soon labels on tasks.
 - Project archive and restore, with a separate Archived tab.
 - Employee task list and dashboard scoped to the signed in employee.
 - Day, week, and month deadline calendar; team workload indicators; task activity history.
@@ -110,7 +112,7 @@ sign in later.
 
 ## Authorization rules
 
-Admins can manage projects, employees, assignments, and tasks. Employees can see only projects that contain tasks assigned to them, and only their own tasks, task history, calendar entries, and dashboard counts. Employee task updates accept only `status`; the API rejects assignment, due date, priority, task deletion, project changes, employee listing, and account creation by employees.
+Admins can manage projects, employees, assignments, and tasks. Employees can see only projects that contain tasks assigned to them, and only their own tasks, task history, calendar entries, and dashboard counts. Employee task updates accept only `status` and board moves; the API rejects assignment, due date, priority, task deletion, project changes, employee listing, and account creation by employees.
 
 The frontend stores no token in local storage. Login sets HttpOnly access and
 refresh cookies. Refresh rotates the refresh token and checks a revocable
@@ -123,6 +125,21 @@ Every account needs a name and a designation. Users without a designation are
 asked to add one after login. New passwords must have at least 8 characters,
 both when an admin creates an account and when users change their own. Users
 must enter their current password to change it.
+
+## Kanban board
+
+The columns are To Do, In Progress, Review, and Completed. Admins can move any
+card. Employees see and move only their own. A move sends the new status and
+the card it was dropped in front of. The API then renumbers the whole column,
+so cards hidden by a filter keep their order. If a move is refused, the card
+goes back and an error is shown.
+
+"Due soon" means due within 3 days, and "Overdue" means the due date has
+passed. Completed tasks show neither.
+
+Existing PostgreSQL databases are updated at startup without changing any task
+status. An older local SQLite database cannot save the Review status: stop the
+backend, delete `backend/task_management.db`, and run `python -m app.seed`.
 
 ## Archived projects
 
@@ -152,6 +169,7 @@ Only admins can archive or restore a project. Archiving deletes nothing:
 | GET | `/projects?archived=true` | Admin; employee sees assigned projects | List archived projects |
 | POST | `/projects/{id}/archive`, `/projects/{id}/restore` | Admin | Archive or restore a project |
 | GET/POST/PATCH/DELETE | `/projects/{id}/tasks`, `/tasks/{id}` | Admin writes; employee reads/updates own status | Task operations |
+| POST | `/tasks/{id}/move` | Admin; employee moves own | Move a card to a column and place |
 | GET | `/tasks/{id}/activity` | Admin or assigned employee | Task history |
 | GET | `/tasks/calendar?from=YYYY-MM-DD&to=YYYY-MM-DD` | Signed in | Admin sees all; employee sees own |
 | GET | `/dashboard` | Signed in | Role scoped dashboard statistics |
@@ -211,6 +229,7 @@ erDiagram
         DATE due_date
         TEXT status
         TEXT priority
+        INTEGER position
     }
     TASK_ACTIVITIES {
         INTEGER id PK
