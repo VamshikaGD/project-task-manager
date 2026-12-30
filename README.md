@@ -25,43 +25,48 @@ TaskFlow is a React and FastAPI project management app with role-aware admin and
 
 ## Run the complete app with Docker
 
-Install Docker Desktop, then from the project root run:
+Install Docker Desktop, then copy `.env.example` to `.env` and set the
+database password and JWT secret. Build and run the local images with:
 
 ```powershell
-docker compose up --build
+Copy-Item .env.example .env
+docker compose --env-file .env -f docker-compose.build.yml up --build
 ```
 
 Open `http://localhost:5173`. The API is available at
 `http://localhost:8000`, and its documentation is at
 `http://localhost:8000/docs`.
 
-The Compose stack starts PostgreSQL, the FastAPI backend, and the production
-frontend build. Backend uploads and PostgreSQL data are stored in Docker
-volumes. To replace the development JWT secret, set it in a root `.env` file:
-
-```dotenv
-JWT_SECRET_KEY=replace-with-a-long-random-secret
-```
-
-To create demo accounts in the Docker backend:
+Backend uploads and PostgreSQL data are stored in Docker volumes. To create
+demo accounts in the Docker backend:
 
 ```powershell
-docker compose exec backend python -m app.seed
+docker compose --env-file .env -f docker-compose.build.yml exec backend python -m app.seed
 ```
 
-Stop the stack with `docker compose down`. Add `-v` only when you also want to
-delete the PostgreSQL and uploads volumes.
+For production, build and publish the backend and frontend images, set
+`BACKEND_IMAGE` and `FRONTEND_IMAGE` to those image references in `.env`, and
+set `VITE_API_URL`, `CORS_ORIGINS`, and `COOKIE_SECURE=true` for the deployment.
+The frontend API URL is baked into the frontend image at build time. Start the
+production stack with:
+
+```powershell
+docker compose --env-file .env -f docker-compose.prod.yml up -d
+```
+
+Stop the local stack with `docker compose --env-file .env -f docker-compose.build.yml down`.
+Add `-v` only when you also want to delete the PostgreSQL and uploads volumes.
 
 ## Start with PostgreSQL on Windows
 
 Install Python 3.13+, Node.js 20+, Git, and Docker Desktop. From the project root, start PostgreSQL and create the backend environment file:
 
 ```powershell
-docker compose up -d database
+docker compose --env-file .env -f docker-compose.build.yml up -d database
 Copy-Item backend\.env.example backend\.env
 ```
 
-Edit `backend\.env` and replace `JWT_SECRET_KEY` with a long random secret. The compose file is for local development and uses the sample database credentials in the environment example.
+Edit `backend\.env` and replace `JWT_SECRET_KEY` with a long random secret. The compose file uses the root `.env` database settings.
 
 In the first VS Code terminal:
 
