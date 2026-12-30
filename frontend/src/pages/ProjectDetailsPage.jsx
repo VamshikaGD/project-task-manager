@@ -16,9 +16,11 @@ import {
 import ErrorState from "../components/ErrorState";
 import LoadingState from "../components/LoadingState";
 import ProjectForm from "../components/ProjectForm";
+import StatusOptions from "../components/StatusOptions";
 import TaskForm from "../components/TaskForm";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
+import { statusClass, statusLabel } from "../taskStatus";
 
 export default function ProjectDetailsPage({ projectId, onBack }) {
   const { user } = useAuth();
@@ -161,7 +163,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
     setStatusUpdatingId(taskId);
     try {
       await updateTask(taskId, { status });
-      showToast(`Task moved to ${status}`);
+      showToast(`Task moved to ${statusLabel(status)}`);
       await loadTasks();
     } catch (requestError) {
       showToast(requestError.message, "error");
@@ -329,9 +331,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                   }
                 >
                   <option value="">All statuses</option>
-                  <option value="Todo">Todo</option>
-                  <option value="In Progress">In Progress</option>
-                  <option value="Completed">Completed</option>
+                  <StatusOptions />
                 </select>
               </label>
               {user.role === "admin" && <label>
@@ -408,7 +408,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                     </div>
                     <div className="task-actions">
                       <select
-                        className={`status status-${task.status.toLowerCase().replace(" ", "-")}`}
+                        className={`status status-${statusClass(task.status)}`}
                         value={task.status}
                         disabled={isArchived || statusUpdatingId === task.id}
                         aria-label={`Status for ${task.title}`}
@@ -416,9 +416,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                           handleQuickStatus(task.id, event.target.value)
                         }
                       >
-                        <option value="Todo">Todo</option>
-                        <option value="In Progress">In Progress</option>
-                        <option value="Completed">Completed</option>
+                        <StatusOptions />
                       </select>
                       {user.role === "admin" && !isArchived && <button
                         type="button"

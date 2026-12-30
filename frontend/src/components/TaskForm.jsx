@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+import StatusOptions from "./StatusOptions";
+
 export default function TaskForm({
   employees,
   initialTask,
@@ -86,9 +88,7 @@ export default function TaskForm({
             onChange={(event) => setStatus(event.target.value)}
             disabled={saving}
           >
-            <option value="Todo">Todo</option>
-            <option value="In Progress">In Progress</option>
-            <option value="Completed">Completed</option>
+            <StatusOptions />
           </select>
         </label>
         <label>

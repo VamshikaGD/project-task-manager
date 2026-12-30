@@ -27,6 +27,8 @@ class Task(Base):
     priority: Mapped[str] = mapped_column(
         String(20), nullable=False, default="Medium"
     )
+    # Order inside its board column: lowest first.
+    position: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
     due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -56,7 +58,7 @@ class Task(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "status IN ('Todo', 'In Progress', 'Completed')",
+            "status IN ('Todo', 'In Progress', 'Review', 'Completed')",
             name="ck_tasks_status",
         ),
         CheckConstraint(

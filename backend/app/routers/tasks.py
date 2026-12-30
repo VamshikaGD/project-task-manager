@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.schemas.task import TaskActivityRead, TaskCreate, TaskRead, TaskUpdate
+from app.schemas.task import TaskActivityRead, TaskCreate, TaskRead, TaskStatus, TaskUpdate
 from app.services import ConflictError, NotFoundError
 from app.services.task_service import (
     create_task,
@@ -69,9 +69,7 @@ def add_task(
 @router.get("/projects/{project_id}/tasks", response_model=list[TaskRead])
 def get_project_tasks(
     project_id: int,
-    task_status: Literal["Todo", "In Progress", "Completed"] | None = Query(
-        None, alias="status"
-    ),
+    task_status: TaskStatus | None = Query(None, alias="status"),
     assignee_id: int | None = None,
     search: str | None = None,
     sort_by: Literal["created_at", "priority", "due_date"] = "created_at",

@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import case, or_
+from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import Employee, Project, Task, TaskActivity
@@ -30,6 +30,16 @@ def _get_task(db: Session, task_id: int) -> Task:
     return task
 
 
+def _next_position(db: Session, project_id: int, status: str) -> int:
+    """Position after the last card of a board column."""
+    last = (
+        db.query(func.max(Task.position))
+        .filter(Task.project_id == project_id, Task.status == status)
+        .scalar()
+    )
+    return 0 if last is None else last + 1
+
+
 def create_task(db: Session, project_id: int, data: TaskCreate) -> Task:
     ensure_not_archived(_get_project(db, project_id))
     if data.assignee_id is not None:
@@ -42,6 +52,7 @@ def create_task(db: Session, project_id: int, data: TaskCreate) -> Task:
         description=data.description,
         status=data.status,
         priority=data.priority,
+        position=_next_position(db, project_id, data.status),
         due_date=data.due_date,
     )
     db.add(task)
@@ -61,6 +72,9 @@ def update_task(db: Session, task_id: int, data: TaskUpdate) -> Task:
     values = data.model_dump(exclude_unset=True)
     if "assignee_id" in values and values["assignee_id"] is not None:
         _get_employee(db, values["assignee_id"])
+
+    if "status" in values and values["status"] != task.status:
+        task.position = _next_position(db, task.project_id, values["status"])
 
     changes = []
     for field, value in values.items():

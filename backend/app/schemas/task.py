@@ -4,7 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, field_validator
 
 
-TaskStatus = Literal["Todo", "In Progress", "Completed"]
+TaskStatus = Literal["Todo", "In Progress", "Review", "Completed"]
 TaskPriority = Literal["Low", "Medium", "High"]
 
 
@@ -66,6 +66,7 @@ class TaskRead(BaseModel):
     description: str | None
     status: TaskStatus
     priority: TaskPriority
+    position: int
     due_date: date | None
     created_at: datetime
     updated_at: datetime

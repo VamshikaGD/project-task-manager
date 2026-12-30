@@ -57,6 +57,7 @@ def get_dashboard(db: Session, employee_id: int | None = None) -> DashboardRead:
         completed_tasks=status_counts.get("Completed", 0),
         pending_tasks=status_counts.get("Todo", 0),
         in_progress_tasks=status_counts.get("In Progress", 0),
+        review_tasks=status_counts.get("Review", 0),
         tasks_per_employee=[
             EmployeeTaskCount(
                 employee_id=employee_id,
