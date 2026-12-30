@@ -368,3 +368,88 @@ def test_only_admins_archive_and_employees_see_only_their_archived_projects(clie
     assert [item["id"] for item in client.get("/projects?archived=true").json()] == [1]
     assert client.get("/projects/2").status_code == 403
     assert client.post("/projects/1/restore").status_code == 403
+
+
+def make_board(client: TestClient, name: str, *tasks: tuple[str, int]) -> tuple[int, dict[str, int]]:
+    """Create a project with (title, assignee id) tasks. Returns its id and the task ids."""
+    login(client, "admin@test.local", "AdminPass123!")
+    project_id = client.post("/projects", json={"name": name}).json()["id"]
+    ids = {}
+    for title, assignee_id in tasks:
+        created = client.post(f"/projects/{project_id}/tasks", json={"title": title, "assignee_id": assignee_id})
+        ids[title] = created.json()["id"]
+    return project_id, ids
+
+
+def column(client: TestClient, project_id: int, status: str) -> list[str]:
+    tasks = client.get(f"/projects/{project_id}/tasks", params={"status": status}).json()
+    return [task["title"] for task in sorted(tasks, key=lambda task: task["position"])]
+
+
+def test_move_saves_status_and_order(client: TestClient):
+    project_id, ids = make_board(client, "Board", ("A", 2), ("B", 2), ("C", 2))
+    assert column(client, project_id, "Todo") == ["A", "B", "C"]
+
+    def move(title: str, status: str, before: str | None = None):
+        return client.post(f"/tasks/{ids[title]}/move", json={"status": status, "before_id": ids.get(before)})
+
+    b_updated_at = client.get(f"/tasks/{ids['B']}").json()["updated_at"]
+    assert move("C", "Todo", before="A").status_code == 200
+    assert column(client, project_id, "Todo") == ["C", "A", "B"]
+    assert client.get(f"/tasks/{ids['B']}").json()["updated_at"] == b_updated_at
+
+    moved = move("A", "Review")
+    assert (moved.json()["status"], moved.json()["position"]) == ("Review", 0)
+    assert move("B", "Review", before="A").status_code == 200
+    assert column(client, project_id, "Review") == ["B", "A"]
+    activity = client.get(f"/tasks/{ids['A']}/activity").json()
+    assert activity[0]["details"] == "Status changed from Todo to Review"
+
+    # A card outside the target column cannot be used as the place to drop.
+    assert move("B", "Review", before="C").status_code == 409
+    assert move("B", "Blocked").status_code == 422
+    assert client.post("/tasks/9999/move", json={"status": "Todo"}).status_code == 404
+
+    # Changing the status in a form puts the task at the end of the new column.
+    assert client.patch(f"/tasks/{ids['C']}", json={"status": "Review"}).status_code == 200
+    assert column(client, project_id, "Review") == ["B", "A", "C"]
+
+
+def test_employee_moves_only_own_tasks_and_hidden_cards_keep_their_order(client: TestClient):
+    project_id, ids = make_board(client, "Shared board", ("Mine 1", 2), ("Hidden 1", 3), ("Mine 2", 2), ("Hidden 2", 3))
+    url = f"/tasks/{ids['Mine 2']}/move"
+
+    login(client, "employee@test.local", "EmployeePass123!")
+    assert client.post(f"/tasks/{ids['Hidden 1']}/move", json={"status": "Review"}).status_code == 403
+    # This employee sees only their own two cards, and swaps them.
+    assert client.post(url, json={"status": "Todo", "before_id": ids["Mine 1"]}).status_code == 200
+
+    login(client, "admin@test.local", "AdminPass123!")
+    assert column(client, project_id, "Todo") == ["Mine 2", "Mine 1", "Hidden 1", "Hidden 2"]
+
+    client.post(f"/projects/{project_id}/archive")
+    assert client.post(url, json={"status": "Completed"}).status_code == 409
+    login(client, "employee@test.local", "EmployeePass123!")
+    assert client.post(url, json={"status": "Completed"}).status_code == 409
+    client.cookies.clear()
+    assert client.post(url, json={"status": "Completed"}).status_code == 401
+
+
+def test_review_counts_priority_filter_and_project_progress(client: TestClient):
+    project_id, ids = make_board(client, "Progress", ("One", 2), ("Two", 2), ("Three", 3))
+    before = client.get("/dashboard").json()["review_tasks"]
+    client.patch(f"/tasks/{ids['One']}", json={"status": "Completed", "priority": "High"})
+    client.patch(f"/tasks/{ids['Three']}", json={"status": "Review"})
+    assert client.get("/dashboard").json()["review_tasks"] == before + 1
+
+    high = client.get(f"/projects/{project_id}/tasks?priority=High").json()
+    assert [task["title"] for task in high] == ["One"]
+    assert client.get(f"/projects/{project_id}/tasks?priority=Urgent").status_code == 422
+
+    def progress() -> tuple[int, int]:
+        project = next(item for item in client.get("/projects").json() if item["id"] == project_id)
+        return project["completed_tasks"], project["total_tasks"]
+
+    assert progress() == (1, 3)
+    login(client, "employee@test.local", "EmployeePass123!")
+    assert progress() == (1, 2)
