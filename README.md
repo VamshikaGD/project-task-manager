@@ -5,7 +5,6 @@ TaskFlow is a React and FastAPI project management app with role-aware admin and
 ## Features
 
 - Email-and-password authentication with HttpOnly cookie sessions.
-- Login and account creation from the login screen, with Admin or Employee role selection.
 - Admin and employee roles enforced by backend dependencies and resource ownership checks.
 - Project and task management, assignment, task status changes, filtering, and a draggable Kanban view.
 - Employee task list and dashboard scoped to the signed in employee.
