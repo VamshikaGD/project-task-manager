@@ -9,11 +9,13 @@ import {
   getProject,
   getProjectTasks,
   getTaskActivity,
+  moveTask,
   restoreProject,
   updateProject,
   updateTask,
 } from "../api/client";
 import ErrorState from "../components/ErrorState";
+import KanbanBoard from "../components/KanbanBoard";
 import LoadingState from "../components/LoadingState";
 import ProjectForm from "../components/ProjectForm";
 import StatusOptions from "../components/StatusOptions";
@@ -46,7 +48,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
   const [taskError, setTaskError] = useState("");
   const [statusUpdatingId, setStatusUpdatingId] = useState(null);
   const [view, setView] = useState("list");
-  const [draggingId, setDraggingId] = useState(null);
+  const [moving, setMoving] = useState(false);
   const [expandedTimelineId, setExpandedTimelineId] = useState(null);
   const [activityByTask, setActivityByTask] = useState({});
 
@@ -64,8 +66,8 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
     }
   }
 
-  async function loadTasks(nextFilters = filters) {
-    setTaskLoading(true);
+  async function loadTasks(nextFilters = filters, showLoading = true) {
+    setTaskLoading(showLoading);
     setTaskError("");
     try {
       setTasks(await getProjectTasks(projectId, nextFilters));
@@ -183,11 +185,25 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
     }
   }
 
-  async function handleDrop(status) {
-    if (!draggingId) return;
-    const task = tasks.find((item) => item.id === draggingId);
-    setDraggingId(null);
-    if (task && task.status !== status) await handleQuickStatus(task.id, status);
+  async function handleMove(task, status, beforeId) {
+    const previousTasks = tasks;
+    const column = tasks.filter((item) => item.status === status && item.id !== task.id);
+    const before = column.find((item) => item.id === beforeId);
+    const position = before ? before.position - 0.5 : Math.max(-1, ...column.map((item) => item.position)) + 1;
+
+    // Show the card in its new place now, and put it back if saving fails.
+    setMoving(true);
+    setTasks(tasks.map((item) => (item.id === task.id ? { ...item, status, position } : item)));
+    try {
+      await moveTask(task.id, { status, before_id: beforeId });
+      if (task.status !== status) showToast(`Task moved to ${statusLabel(status)}`);
+      await loadTasks(filters, false);
+    } catch (requestError) {
+      setTasks(previousTasks);
+      showToast(requestError.message, "error");
+    } finally {
+      setMoving(false);
+    }
   }
 
   async function toggleTimeline(taskId) {
@@ -432,7 +448,15 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                 ))}
               </div>
             )}
-            {!taskLoading && !taskError && tasks.length > 0 && view === "board" && <div className="kanban-board">{["Todo", "In Progress", "Completed"].map((status) => <section key={status} className="kanban-column" onDragOver={(event) => event.preventDefault()} onDrop={() => handleDrop(status)}><header><span className={`column-dot dot-${status.toLowerCase().replace(" ", "-")}`} />{status}<span className="column-count">{tasks.filter((task) => task.status === status).length}</span></header>{tasks.filter((task) => task.status === status).map((task) => <article className={`kanban-card ${draggingId === task.id ? "is-dragging" : ""}`} key={task.id} draggable={!isArchived} onDragStart={() => setDraggingId(task.id)} onDragEnd={() => setDraggingId(null)}><span className={`priority-badge priority-${task.priority.toLowerCase()}`}>{task.priority}</span><h3>{task.title}</h3><p>{task.description || "No description provided."}</p>{task.due_date && <small className="due-date">◷ {new Date(`${task.due_date}T00:00:00`).toLocaleDateString()}</small>}<footer><span className="task-assignee">{task.assignee_name ? task.assignee_name.split(" ").map((part) => part[0]).join("").slice(0, 2) : "—"}</span>{user.role === "admin" && !isArchived && <button type="button" className="delete-task" aria-label={`Delete ${task.title}`} onClick={() => handleDeleteTask(task)}>×</button>}</footer></article>)}</section>)}</div>}
+            {!taskLoading && !taskError && tasks.length > 0 && view === "board" && (
+              <KanbanBoard
+                tasks={tasks}
+                canDrag={!isArchived && !moving}
+                canDelete={user.role === "admin" && !isArchived}
+                onMove={handleMove}
+                onDelete={handleDeleteTask}
+              />
+            )}
           </section>
         </>
       )}

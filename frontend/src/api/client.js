@@ -145,6 +145,10 @@ export function updateTask(taskId, data) {
   });
 }
 
+export function moveTask(taskId, data) {
+  return request(`/tasks/${taskId}/move`, { method: "POST", body: JSON.stringify(data) });
+}
+
 export function deleteTask(taskId) {
   return request(`/tasks/${taskId}`, { method: "DELETE" });
 }
