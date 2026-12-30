@@ -62,15 +62,15 @@ Done when: both PRs are merged and the checks show green.
 ----------------------------------------------------------------------
 PHASE 1 - FIXES
 Branch: fix/session-and-navigation
-[ ] (R) Employee menu shows only Dashboard, My tasks, My projects, Calendar,
+[x] (R) Employee menu shows only Dashboard, My tasks, My projects, Calendar,
         on every page. No Employees, Create employee or Create admin.
-[ ] (R) An employee opening the admin dashboard link goes to the employee
+[x] (R) An employee opening the admin dashboard link goes to the employee
         dashboard instead of "Access denied".
-[ ] (R) Remove the "All systems operational" text.
-[ ] (F) "Remember me" keeps the user logged in after a reload, even when
+[x] (R) Remove the "All systems operational" text.
+[x] (F) "Remember me" keeps the user logged in after a reload, even when
         the 15-minute access token has expired.
-[ ] (F) Board cards show the assignee's initials.
-[ ] (F) Demo employees keep their department and designation.
+[x] (F) Board cards show the assignee's initials.
+[x] (F) Demo employees keep their department and designation.
 Commits:
     fix: show the correct menu for employees
     fix: redirect employees to their own dashboard

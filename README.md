@@ -113,8 +113,9 @@ Admins can manage projects, employees, assignments, and tasks. Employees can see
 The frontend stores no token in local storage. Login sets HttpOnly access and
 refresh cookies. Refresh rotates the refresh token and checks a revocable
 server-side session. Switch User accepts another email text before replacing
-the current session. Back navigation to a forbidden role page renders an access
-denied screen, and unauthenticated navigation returns to login.
+the current session. An employee who opens the admin dashboard link is sent to
+the employee dashboard. Other forbidden role pages show an access denied
+screen, and unauthenticated navigation returns to login.
 
 ## API outline
 
@@ -134,7 +135,8 @@ denied screen, and unauthenticated navigation returns to login.
 | GET | `/dashboard` | Signed in | Role scoped dashboard statistics |
 
 Access cookies last 15 minutes. Refresh sessions last 8 hours unless Remember
-me is selected, then they last 30 days. Logout revokes server sessions.
+me is selected, then they last 30 days. When the access cookie has expired, the
+frontend refreshes the session automatically, including after a page reload. Logout revokes server sessions.
 
 ## Run tests
 
