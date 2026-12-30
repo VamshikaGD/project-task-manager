@@ -56,6 +56,8 @@ def get_one_project(project_id: int, db: Session = Depends(get_db), user: Employ
             "name": project.name,
             "description": project.description,
             "created_at": project.created_at,
+            "archived_at": project.archived_at,
+            "archived_by_name": project.archived_by_name,
             "tasks": [task for task in project.tasks if task.assignee_id == user.id],
         }
     except NotFoundError as error:

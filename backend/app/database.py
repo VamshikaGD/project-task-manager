@@ -44,6 +44,11 @@ def upgrade_schema() -> None:
         employee_columns = {column["name"] for column in inspect(connection).get_columns("employees")}
         if "due_date" not in task_columns:
             connection.execute(text("ALTER TABLE tasks ADD COLUMN due_date DATE"))
+        project_columns = {column["name"] for column in inspect(connection).get_columns("projects")}
+        if "archived_at" not in project_columns:
+            connection.execute(text("ALTER TABLE projects ADD COLUMN archived_at TIMESTAMP WITH TIME ZONE"))
+        if "archived_by" not in project_columns:
+            connection.execute(text("ALTER TABLE projects ADD COLUMN archived_by INTEGER REFERENCES employees(id)"))
         additions = {
             "password_hash": "VARCHAR(255)",
             "role": "VARCHAR(20) NOT NULL DEFAULT 'employee'",

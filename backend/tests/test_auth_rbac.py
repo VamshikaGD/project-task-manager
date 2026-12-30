@@ -148,9 +148,7 @@ def test_employee_cannot_use_admin_employee_or_project_apis(client: TestClient):
         "password": "EmployeePass123!",
     }).status_code == 403
     assert client.post("/projects", json={"name": "Nope"}).status_code == 403
-    assert client.get("/projects").json() == [
-        {"id": 1, "name": "Assigned project", "description": None, "created_at": client.get("/projects").json()[0]["created_at"]}
-    ]
+    assert [project["name"] for project in client.get("/projects").json()] == ["Assigned project"]
 
 
 def test_employee_can_update_only_own_task_status(client: TestClient):
