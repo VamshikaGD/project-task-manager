@@ -53,7 +53,7 @@ Commits:
     docs: correct account creation details
 
 Branch: chore/ci-checks
-[ ] (M) Add a GitHub Actions workflow that runs the backend tests and the
+[x] (M) Add a GitHub Actions workflow that runs the backend tests and the
         frontend build on every PR.
 Commit:
     ci: run backend tests and frontend build on pull requests
