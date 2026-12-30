@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 
 class EmployeeCreate(BaseModel):
@@ -9,7 +9,7 @@ class EmployeeCreate(BaseModel):
     email: str
     password: str = Field(min_length=1, max_length=200)
     department: str | None = Field(default=None, max_length=100)
-    designation: str | None = Field(default=None, max_length=100)
+    designation: str = Field(max_length=100)
     role: Literal["admin", "employee"] = "employee"
 
     @field_validator("name")
@@ -20,6 +20,14 @@ class EmployeeCreate(BaseModel):
             raise ValueError("name cannot be blank")
         if len(value) > 100:
             raise ValueError("name cannot exceed 100 characters")
+        return value
+
+    @field_validator("designation")
+    @classmethod
+    def validate_designation(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Designation cannot be blank")
         return value
 
     @field_validator("email", mode="before")
@@ -46,13 +54,22 @@ class EmployeeRead(BaseModel):
 
 
 class EmployeeUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=100)
+    name: str | None = Field(default=None, max_length=100)
     email: str | None = None
     role: str | None = None
     is_active: bool | None = None
     department: str | None = Field(default=None, max_length=100)
     designation: str | None = Field(default=None, max_length=100)
     password: str | None = Field(default=None, min_length=1, max_length=200)
+
+    # Both can be left out of an update, but not emptied.
+    @field_validator("name", "designation")
+    @classmethod
+    def reject_empty_text(cls, value: str | None, info: ValidationInfo) -> str:
+        value = (value or "").strip()
+        if not value:
+            raise ValueError(f"{info.field_name.capitalize()} cannot be blank")
+        return value
 
     @field_validator("role")
     @classmethod

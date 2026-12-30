@@ -21,7 +21,6 @@ export default function AccountCreateForm({ role }) {
         ...form,
         role,
         department: form.department || null,
-        designation: form.designation || null,
       });
       setForm(emptyForm);
       showToast(`${label[0].toUpperCase()}${label.slice(1)} account created. They can sign in now.`);
@@ -40,8 +39,8 @@ export default function AccountCreateForm({ role }) {
         <label>Full name<input required maxLength="100" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })}/></label>
         <label>Email address<input type="text" required value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })}/></label>
         <label>Password<input type="password" required value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })}/></label>
-        <label>Department<input value={form.department} onChange={(event) => setForm({ ...form, department: event.target.value })}/></label>
-        <label>Designation<input value={form.designation} onChange={(event) => setForm({ ...form, designation: event.target.value })}/></label>
+        <label>Department<input maxLength="100" value={form.department} onChange={(event) => setForm({ ...form, department: event.target.value })}/></label>
+        <label>Designation<input required maxLength="100" value={form.designation} onChange={(event) => setForm({ ...form, designation: event.target.value })}/></label>
         <div className="employee-create-actions">
           <span>The account receives the {label} role and can log in with this email and password.</span>
           <button disabled={busy}>{busy ? "Creating…" : `Create ${label}`}</button>

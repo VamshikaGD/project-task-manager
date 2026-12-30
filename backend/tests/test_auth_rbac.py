@@ -100,6 +100,7 @@ def test_admin_can_create_employee_and_manage_projects(client: TestClient):
         "name": "New Teammate",
         "email": "new@test.local",
         "password": "NewEmployee123!",
+        "designation": "Tester",
     })
     assert created.status_code == 201
     assert created.json()["role"] == "employee"
@@ -114,6 +115,7 @@ def test_admin_can_create_admin_and_created_admin_can_login(client: TestClient):
         "name": "Created Admin",
         "email": "created-admin@test.local",
         "password": "CreatedAdmin123!",
+        "designation": "Administrator",
         "role": "admin",
     })
     assert created.status_code == 201

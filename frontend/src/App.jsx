@@ -15,6 +15,7 @@ import Login from "./pages/Login";
 import Unauthorized from "./pages/Unauthorized";
 import EmployeesPage from "./pages/EmployeesPage";
 import UserProfilePage from "./pages/UserProfilePage";
+import CompleteProfilePage from "./pages/CompleteProfilePage";
 import MyTasksPage from "./pages/MyTasksPage";
 import CreateEmployeePage from "./pages/CreateEmployeePage";
 import CreateAdminPage from "./pages/CreateAdminPage";
@@ -73,6 +74,7 @@ function AppContent() {
     if (hash !== "#/login") window.history.replaceState(null, "", `${window.location.pathname}#/login`);
     return <Login/>;
   }
+  if (!user.designation) return <CompleteProfilePage/>;
   if (hash === "#/login" || hash === "#" || isWrongDashboard) return <div className="auth-loading"><span className="spinner"/>Opening your dashboard…</div>;
 
   const isEmployeeRoute = hash.startsWith("#/employee/");
