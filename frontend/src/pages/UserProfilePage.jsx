@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { API_URL, updateProfile, uploadProfilePicture } from "../api/client";
+import { updateProfile } from "../api/client";
 import ChangePasswordForm from "../components/ChangePasswordForm";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
@@ -12,8 +12,6 @@ export default function UserProfilePage() {
   const [department, setDepartment] = useState(user.department || "");
   const [designation, setDesignation] = useState(user.designation || "");
   const [busy, setBusy] = useState(false);
-  // A new photo can have the same URL, so this makes the browser load it again.
-  const [photoVersion, setPhotoVersion] = useState(() => Date.now());
   const initials = user.name
     .split(/\s+/)
     .map((part) => part[0])
@@ -39,22 +37,6 @@ export default function UserProfilePage() {
     }
   }
 
-  async function upload(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    setBusy(true);
-    try {
-      const updated = await uploadProfilePicture(file);
-      setUser(updated);
-      setPhotoVersion(Date.now());
-      showToast("Profile picture updated");
-    } catch (requestError) {
-      showToast(requestError.message, "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <main>
       <header className="page-header">
@@ -66,22 +48,7 @@ export default function UserProfilePage() {
       </header>
       <div className="profile-layout">
         <section className="profile-card">
-          <div className="profile-picture-large">
-            {user.profile_picture ? (
-              <img src={`${API_URL}${user.profile_picture}?v=${photoVersion}`} alt="Profile" />
-            ) : (
-              initials
-            )}
-          </div>
-          <label className="upload-picture">
-            Upload picture
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={upload}
-              disabled={busy}
-            />
-          </label>
+          <div className="profile-initials">{initials}</div>
           <h2>{user.name}</h2>
           <p>{user.designation}</p>
           <dl>

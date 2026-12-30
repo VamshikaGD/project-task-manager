@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validat
 class EmployeeCreate(BaseModel):
     name: str
     email: str
-    password: str = Field(min_length=1, max_length=200)
+    password: str = Field(min_length=8, max_length=200)
     department: str | None = Field(default=None, max_length=100)
     designation: str = Field(max_length=100)
     role: Literal["admin", "employee"] = "employee"
@@ -49,7 +49,6 @@ class EmployeeRead(BaseModel):
     is_active: bool
     department: str | None = None
     designation: str | None = None
-    profile_picture: str | None = None
     created_at: datetime
 
 
@@ -60,7 +59,7 @@ class EmployeeUpdate(BaseModel):
     is_active: bool | None = None
     department: str | None = Field(default=None, max_length=100)
     designation: str | None = Field(default=None, max_length=100)
-    password: str | None = Field(default=None, min_length=1, max_length=200)
+    password: str | None = Field(default=None, min_length=8, max_length=200)
 
     # Both can be left out of an update, but not emptied.
     @field_validator("name", "designation")

@@ -7,10 +7,11 @@ TaskFlow is a React and FastAPI project management app with role-aware admin and
 - Email-and-password authentication with HttpOnly cookie sessions.
 - Admin and employee roles enforced by backend dependencies and resource ownership checks.
 - Project and task management, assignment, task status changes, filtering, and a draggable Kanban view.
+- Project archive and restore, with a separate Archived tab.
 - Employee task list and dashboard scoped to the signed in employee.
 - Day, week, and month deadline calendar; team workload indicators; task activity history.
 - Admin employee account creation, role management, and account deactivation.
-- Self service profile edits, profile image uploads, and password changes.
+- Self service profile edits and password changes.
 - Light and dark themes, saved in the browser, and pop-up messages for success and errors.
 - PostgreSQL support, with SQLite available for quick local exploration.
 - OpenAPI documentation, Postman collection, and automated role/auth checks.
@@ -119,8 +120,22 @@ the employee dashboard. Other forbidden role pages show an access denied
 screen, and unauthenticated navigation returns to login.
 
 Every account needs a name and a designation. Users without a designation are
-asked to add one after login. A new password must have at least 8 characters,
-and the current password must be entered to change it.
+asked to add one after login. New passwords must have at least 8 characters,
+both when an admin creates an account and when users change their own. Users
+must enter their current password to change it.
+
+## Archived projects
+
+Only admins can archive or restore a project. Archiving deletes nothing:
+
+- Existing tasks keep their status, assignee, due date and history.
+- The project and its tasks can still be viewed from the **Archived** tab.
+  Employees see only their own tasks there, as in active projects.
+- The project is read-only. The API answers `409` to any attempt to edit or
+  delete it, or to add, change or delete its tasks.
+- The project leaves the active list, and its tasks leave **My tasks** and the
+  calendar. Dashboard totals still include them.
+- Restoring the project makes everything editable again, exactly as it was.
 
 ## API outline
 
@@ -132,9 +147,10 @@ and the current password must be entered to change it.
 | POST | `/auth/switch-user` | Public | Verify another saved email/password and replace the browser session |
 | GET/PATCH | `/auth/me` | Signed in | Read or update own profile |
 | POST | `/auth/change-password` | Signed in | Change own password and log out the user's other sessions |
-| POST | `/auth/profile-picture` | Signed in | Upload PNG, JPEG, or WebP (2 MB max) |
 | GET/POST/PATCH | `/employees[/{id}]` | Admin | List, create, edit, promote, and deactivate accounts |
 | GET/POST/PATCH/DELETE | `/projects[/{id}]` | Admin writes; employee reads assigned projects | Project operations |
+| GET | `/projects?archived=true` | Admin; employee sees assigned projects | List archived projects |
+| POST | `/projects/{id}/archive`, `/projects/{id}/restore` | Admin | Archive or restore a project |
 | GET/POST/PATCH/DELETE | `/projects/{id}/tasks`, `/tasks/{id}` | Admin writes; employee reads/updates own status | Task operations |
 | GET | `/tasks/{id}/activity` | Admin or assigned employee | Task history |
 | GET | `/tasks/calendar?from=YYYY-MM-DD&to=YYYY-MM-DD` | Signed in | Admin sees all; employee sees own |
@@ -185,6 +201,8 @@ erDiagram
         INTEGER id PK
         TEXT name
         TEXT description
+        DATETIME archived_at
+        INTEGER archived_by FK
     }
     TASKS {
         INTEGER id PK
@@ -202,6 +220,7 @@ erDiagram
     }
     EMPLOYEES ||--o{ AUTH_SESSIONS : owns
     EMPLOYEES ||--o{ TASKS : assigned
+    EMPLOYEES |o--o{ PROJECTS : archived
     PROJECTS ||--o{ TASKS : contains
     TASKS ||--o{ TASK_ACTIVITIES : records
 ```
@@ -226,4 +245,4 @@ frontend/src/
 
 ## GitHub and VS Code
 
-Open this directory with **File → Open Folder** in VS Code. The repository is connected to `https://github.com/VamshikaGD/project-task-manager.git`. `.env`, local database files, uploaded profile pictures, virtual environments, and frontend build files are ignored by Git.
+Open this directory with **File → Open Folder** in VS Code. The repository is connected to `https://github.com/VamshikaGD/project-task-manager.git`. `.env`, local database files, uploaded files, virtual environments, and frontend build files are ignored by Git.

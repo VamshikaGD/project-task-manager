@@ -72,12 +72,6 @@ export function changePassword(data) {
   return request("/auth/change-password", { method: "POST", body: JSON.stringify(data) });
 }
 
-export function uploadProfilePicture(file) {
-  const body = new FormData();
-  body.append("file", file);
-  return request("/auth/profile-picture", { method: "POST", body });
-}
-
 export function updateEmployee(id, data) {
   return request(`/employees/${id}`, { method: "PATCH", body: JSON.stringify(data) });
 }
@@ -86,8 +80,8 @@ export function createEmployee(data) {
   return request("/employees", { method: "POST", body: JSON.stringify(data) });
 }
 
-export function getProjects() {
-  return request("/projects");
+export function getProjects(archived = false) {
+  return request(`/projects${archived ? "?archived=true" : ""}`);
 }
 
 export function getProject(projectId) {
@@ -106,6 +100,14 @@ export function updateProject(projectId, data) {
     method: "PATCH",
     body: JSON.stringify(data),
   });
+}
+
+export function archiveProject(projectId) {
+  return request(`/projects/${projectId}/archive`, { method: "POST" });
+}
+
+export function restoreProject(projectId) {
+  return request(`/projects/${projectId}/restore`, { method: "POST" });
 }
 
 export function deleteProject(projectId) {

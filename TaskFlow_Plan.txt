@@ -117,13 +117,14 @@ working and the new one works.
 ----------------------------------------------------------------------
 PHASE 4 - PROJECT ARCHIVE AND RESTORE
 Branch: feature/project-archive
-[ ] (M) Add archived_at and archived_by to projects.
-[ ] (M) Admin can archive and restore a project.
-[ ] (M) Hide archived projects from the active list.
-[ ] (M) Separate Archived tab showing who archived it and when.
-[ ] (M) Block new tasks and changes in archived projects (backend).
-[ ] (M) Show a read-only banner on archived projects.
-[ ] (M) Explain in the README how existing tasks are handled.
+[x] (M) Add archived_at and archived_by to projects.
+[x] (M) Admin can archive and restore a project.
+[x] (M) Hide archived projects from the active list.
+[x] (M) Separate Archived tab showing who archived it and when.
+[x] (M) Block new tasks and changes in archived projects (backend).
+[x] (M) Show a read-only banner on archived projects.
+[x] (M) Explain in the README how existing tasks are handled.
+[x] (R) Remove the profile picture upload. Show initials instead.
 Commits:
     feat: add archive fields to projects
     feat: add archive and restore endpoints
@@ -236,6 +237,12 @@ Branch: feature/dashboard
 [ ] (R) Employee: greeting, own totals, due soon and overdue tasks,
         own progress and recent notifications.
 [ ] (R) Leave archived projects out of the totals.
+[ ] (R) Colourful, attractive dashboards that work in both themes: coloured
+        stat cards with icons, and clear charts.
+[ ] (R) Remove the "Balanced", "Busy" and "High load" labels.
+[ ] (R) Workload bar shows open tasks and a percentage, such as
+        "4 open tasks · 50%". 8 open tasks = 100%. Bar colour: green, then
+        amber from 5, then red from 8.
 [ ] (R) Check the layout on mobile and in both themes.
 Commits:
     feat: extend dashboard data

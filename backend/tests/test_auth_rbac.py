@@ -148,9 +148,7 @@ def test_employee_cannot_use_admin_employee_or_project_apis(client: TestClient):
         "password": "EmployeePass123!",
     }).status_code == 403
     assert client.post("/projects", json={"name": "Nope"}).status_code == 403
-    assert client.get("/projects").json() == [
-        {"id": 1, "name": "Assigned project", "description": None, "created_at": client.get("/projects").json()[0]["created_at"]}
-    ]
+    assert [project["name"] for project in client.get("/projects").json()] == ["Assigned project"]
 
 
 def test_employee_can_update_only_own_task_status(client: TestClient):
@@ -265,6 +263,18 @@ def test_name_and_designation_are_required(client: TestClient):
     assert updated.json()["designation"] == "Manager"
 
 
+def test_admin_must_set_passwords_of_at_least_8_characters(client: TestClient):
+    login(client, "admin@test.local", "AdminPass123!")
+    account = {"name": "Short", "email": "short@test.local", "designation": "Tester"}
+    assert client.post("/employees", json={**account, "password": "1234567"}).status_code == 422
+    created = client.post("/employees", json={**account, "password": "12345678"})
+    assert created.status_code == 201
+    employee_url = f"/employees/{created.json()['id']}"
+    assert client.patch(employee_url, json={"password": "1234567"}).status_code == 422
+    assert client.patch(employee_url, json={"password": "87654321"}).status_code == 200
+    login(client, "short@test.local", "87654321")
+
+
 def test_change_password_replaces_password_and_ends_other_sessions(client: TestClient):
     old, new = "OldPass123!", "NewPass456!"
     email = "password@test.local"
@@ -299,3 +309,62 @@ def test_change_password_replaces_password_and_ends_other_sessions(client: TestC
 
     assert client.post("/auth/login", json={"email": email, "password": old}).status_code == 401
     login(client, email, new)
+
+
+def test_archived_project_is_read_only_until_restored(client: TestClient):
+    login(client, "admin@test.local", "AdminPass123!")
+    project_id = client.post("/projects", json={"name": "Archive me"}).json()["id"]
+    project_url = f"/projects/{project_id}"
+    task = client.post(f"{project_url}/tasks", json={
+        "title": "Kept task", "assignee_id": 2, "due_date": "2030-01-15",
+    }).json()
+    task_url = f"/tasks/{task['id']}"
+    calendar_url = "/tasks/calendar?from=2030-01-01&to=2030-01-31"
+    assert len(client.get(calendar_url).json()) == 1
+
+    archived = client.post(f"{project_url}/archive")
+    assert archived.status_code == 200
+    assert archived.json()["archived_at"] is not None
+    assert archived.json()["archived_by_name"] == "Admin User"
+    assert client.post(f"{project_url}/archive").status_code == 409
+
+    # It moves from the active list to the archived list.
+    assert project_id not in [item["id"] for item in client.get("/projects").json()]
+    assert [item["id"] for item in client.get("/projects?archived=true").json()] == [project_id]
+    assert client.get(calendar_url).json() == []
+
+    # Everything can be viewed, but nothing can be changed.
+    assert client.get(project_url).json()["tasks"][0]["title"] == "Kept task"
+    assert client.get(f"{task_url}/activity").status_code == 200
+    assert client.post(f"{project_url}/tasks", json={"title": "New"}).status_code == 409
+    assert client.patch(task_url, json={"status": "Completed"}).status_code == 409
+    assert client.delete(task_url).status_code == 409
+    assert client.patch(project_url, json={"name": "Renamed"}).status_code == 409
+    assert client.delete(project_url).status_code == 409
+
+    login(client, "employee@test.local", "EmployeePass123!")
+    assert client.get(project_url).json()["archived_by_name"] == "Admin User"
+    assert client.patch(task_url, json={"status": "Completed"}).status_code == 409
+
+    login(client, "admin@test.local", "AdminPass123!")
+    restored = client.post(f"{project_url}/restore")
+    assert restored.status_code == 200
+    assert restored.json()["archived_at"] is None
+    assert restored.json()["archived_by_name"] is None
+    assert client.post(f"{project_url}/restore").status_code == 409
+    assert client.get(f"{project_url}/tasks").json() == [task]
+    assert client.patch(task_url, json={"status": "Completed"}).status_code == 200
+
+
+def test_only_admins_archive_and_employees_see_only_their_archived_projects(client: TestClient):
+    login(client, "employee@test.local", "EmployeePass123!")
+    assert client.post("/projects/1/archive").status_code == 403
+    login(client, "admin@test.local", "AdminPass123!")
+    assert client.post("/projects/1/archive").status_code == 200
+    assert client.post("/projects/2/archive").status_code == 200
+    assert client.post("/projects/999/archive").status_code == 404
+
+    login(client, "employee@test.local", "EmployeePass123!")
+    assert [item["id"] for item in client.get("/projects?archived=true").json()] == [1]
+    assert client.get("/projects/2").status_code == 403
+    assert client.post("/projects/1/restore").status_code == 403

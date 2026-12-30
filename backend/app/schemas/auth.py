@@ -31,7 +31,6 @@ class UserRead(BaseModel):
     is_active: bool
     department: str | None = None
     designation: str | None = None
-    profile_picture: str | None = None
     created_at: datetime
 
 

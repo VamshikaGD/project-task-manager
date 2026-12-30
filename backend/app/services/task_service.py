@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.models import Employee, Project, Task, TaskActivity
 from app.schemas.task import TaskCreate, TaskUpdate
 from app.services.errors import NotFoundError
+from app.services.project_service import ensure_not_archived
 
 
 def _get_project(db: Session, project_id: int) -> Project:
@@ -30,7 +31,7 @@ def _get_task(db: Session, task_id: int) -> Task:
 
 
 def create_task(db: Session, project_id: int, data: TaskCreate) -> Task:
-    _get_project(db, project_id)
+    ensure_not_archived(_get_project(db, project_id))
     if data.assignee_id is not None:
         _get_employee(db, data.assignee_id)
 
@@ -56,6 +57,7 @@ def get_task(db: Session, task_id: int) -> Task:
 
 def update_task(db: Session, task_id: int, data: TaskUpdate) -> Task:
     task = _get_task(db, task_id)
+    ensure_not_archived(task.project)
     values = data.model_dump(exclude_unset=True)
     if "assignee_id" in values and values["assignee_id"] is not None:
         _get_employee(db, values["assignee_id"])
@@ -100,6 +102,8 @@ def list_calendar_tasks(db: Session, from_date: date, to_date: date) -> list[Tas
     return (
         db.query(Task)
         .options(joinedload(Task.assignee))
+        .join(Task.project)
+        .filter(Project.archived_at.is_(None))
         .filter(Task.due_date.is_not(None), Task.due_date >= from_date, Task.due_date <= to_date)
         .order_by(Task.due_date.asc(), Task.priority.asc())
         .all()
@@ -108,6 +112,7 @@ def list_calendar_tasks(db: Session, from_date: date, to_date: date) -> list[Tas
 
 def delete_task(db: Session, task_id: int) -> None:
     task = _get_task(db, task_id)
+    ensure_not_archived(task.project)
     db.delete(task)
     db.commit()
 

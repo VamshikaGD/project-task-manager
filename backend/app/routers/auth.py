@@ -3,8 +3,6 @@ import hashlib
 import hmac
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from fastapi import UploadFile
-from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -33,7 +31,6 @@ from app.security import (
 
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
-UPLOAD_DIR = Path(__file__).resolve().parents[2] / "uploads"
 
 
 def _authenticate(db: Session, email: str, password: str) -> Employee:
@@ -161,27 +158,3 @@ def change_password(
     user.password_hash = hash_password(data.new_password)
     revoke_other_sessions(db, user.id, request.state.session_id)
     db.commit()
-
-
-@router.post("/profile-picture", response_model=UserRead)
-async def upload_profile_picture(
-    file: UploadFile,
-    db: Session = Depends(get_db),
-    user: Employee = Depends(get_current_user),
-):
-    allowed = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
-    extension = allowed.get(file.content_type or "")
-    if not extension:
-        raise HTTPException(status_code=422, detail="Upload a PNG, JPEG, or WebP image")
-    contents = await file.read(2 * 1024 * 1024 + 1)
-    if len(contents) > 2 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="Profile image must be 2 MB or smaller")
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    filename = f"profile-{user.id}{extension}"
-    (UPLOAD_DIR / filename).write_bytes(contents)
-    user.profile_picture = f"/uploads/{filename}"
-    db.commit()
-    db.refresh(user)
-    return user
-
-

@@ -39,7 +39,7 @@ export default function AccountCreateForm({ role }) {
       <form className="employee-form" onSubmit={submit}>
         <label>Full name<input required maxLength="100" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })}/></label>
         <label>Email address<input type="text" required value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })}/></label>
-        <label>Password<PasswordInput autoComplete="new-password" required maxLength="200" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })}/></label>
+        <label>Password (at least 8 characters)<PasswordInput autoComplete="new-password" required minLength="8" maxLength="200" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })}/></label>
         <label>Department<input maxLength="100" value={form.department} onChange={(event) => setForm({ ...form, department: event.target.value })}/></label>
         <label>Designation<input required maxLength="100" value={form.designation} onChange={(event) => setForm({ ...form, designation: event.target.value })}/></label>
         <div className="employee-create-actions">
