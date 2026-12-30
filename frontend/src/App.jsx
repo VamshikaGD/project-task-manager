@@ -6,6 +6,7 @@ import DashboardPage from "./pages/DashboardPage";
 import CalendarPage from "./pages/CalendarPage";
 import Navigation from "./components/Navigation";
 import UserProfileDropdown from "./components/UserProfileDropdown";
+import ThemeToggle from "./components/ThemeToggle";
 import ProtectedRoute from "./components/ProtectedRoute";
 import RoleBasedRoute from "./components/RoleBasedRoute";
 import { AuthProvider, useAuth } from "./context/AuthContext";
@@ -91,7 +92,7 @@ function AppContent() {
   else page = <ProjectListPage onOpenProject={(id) => { window.location.hash = `#/projects/${id}`; }}/>;
 
   return (
-    <ProtectedRoute><div className="app-shell"><Navigation activePage={activePage}/><div className="main-shell"><div className="topbar">    <span>Workspace <b>/</b> {isProfile ? "Account" : isEmployees ? "People" : isCreateEmployee ? "Create employee" : isCreateAdmin ? "Create admin" : isTasks ? "My tasks" : isDashboard ? "Overview" : isCalendar ? "Calendar" : projectId ? "Project details" : user.role === "employee" ? "My projects" : "Projects"}</span><span className="topbar-right"><span className="today-label">{user.role === "admin" ? "ADMIN WORKSPACE" : "EMPLOYEE WORKSPACE"}</span><UserProfileDropdown/></span></div>{page}</div></div></ProtectedRoute>
+    <ProtectedRoute><div className="app-shell"><Navigation activePage={activePage}/><div className="main-shell"><div className="topbar">    <span>Workspace <b>/</b> {isProfile ? "Account" : isEmployees ? "People" : isCreateEmployee ? "Create employee" : isCreateAdmin ? "Create admin" : isTasks ? "My tasks" : isDashboard ? "Overview" : isCalendar ? "Calendar" : projectId ? "Project details" : user.role === "employee" ? "My projects" : "Projects"}</span><span className="topbar-right"><span className="today-label">{user.role === "admin" ? "ADMIN WORKSPACE" : "EMPLOYEE WORKSPACE"}</span><ThemeToggle/><UserProfileDropdown/></span></div>{page}</div></div></ProtectedRoute>
   );
 }
 
