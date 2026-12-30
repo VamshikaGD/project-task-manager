@@ -1,15 +1,31 @@
 export const API_URL = import.meta.env.VITE_API_URL || `http://localhost:8000`;
 
+// A 401 from these means wrong details or no session, so refreshing cannot help.
+const NO_REFRESH_PATHS = ["/auth/login", "/auth/switch-user", "/auth/logout"];
+
+let refreshRequest = null;
+
+// Each refresh replaces the refresh token, so requests that fail at the same
+// time must share one refresh instead of each sending the old token.
+function refreshSession() {
+  if (!refreshRequest) {
+    refreshRequest = fetch(`${API_URL}/auth/refresh`, { method: "POST", credentials: "include" })
+      .finally(() => { refreshRequest = null; });
+  }
+  return refreshRequest;
+}
+
 async function request(path, options = {}) {
   const isForm = options.body instanceof FormData;
   const headers = { ...options.headers };
   if (!isForm && options.body !== undefined) headers["Content-Type"] = "application/json";
   const run = () => fetch(`${API_URL}${path}`, { ...options, credentials: "include", headers });
   let response = await run();
-  if (response.status === 401 && !path.startsWith("/auth/")) {
-    const refreshed = await fetch(`${API_URL}/auth/refresh`, { method: "POST", credentials: "include" });
-    if (refreshed.ok) response = await run();
-    else window.dispatchEvent(new Event("taskflow:session-expired"));
+  if (response.status === 401 && !NO_REFRESH_PATHS.includes(path)) {
+    await refreshSession();
+    // Try again even if the refresh failed: another tab may have just refreshed.
+    response = await run();
+    if (response.status === 401) window.dispatchEvent(new Event("taskflow:session-expired"));
   }
 
   if (!response.ok) {
