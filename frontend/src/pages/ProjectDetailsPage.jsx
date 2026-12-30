@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import {
+  archiveProject,
   createTask,
   deleteTask,
   deleteProject,
@@ -8,6 +9,7 @@ import {
   getProject,
   getProjectTasks,
   getTaskActivity,
+  restoreProject,
   updateProject,
   updateTask,
 } from "../api/client";
@@ -26,6 +28,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [archiving, setArchiving] = useState(false);
   const [employees, setEmployees] = useState([]);
   const [showTaskForm, setShowTaskForm] = useState(false);
   const [editingTask, setEditingTask] = useState(null);
@@ -44,6 +47,8 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
   const [draggingId, setDraggingId] = useState(null);
   const [expandedTimelineId, setExpandedTimelineId] = useState(null);
   const [activityByTask, setActivityByTask] = useState({});
+
+  const isArchived = Boolean(project?.archived_at);
 
   async function loadProject() {
     setLoading(true);
@@ -99,6 +104,36 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
       showToast(requestError.message, "error");
     } finally {
       setDeleting(false);
+    }
+  }
+
+  async function handleArchive() {
+    if (!window.confirm("Archive this project? It becomes read-only until you restore it. Nothing is deleted.")) return;
+    setArchiving(true);
+    try {
+      await archiveProject(projectId);
+      setEditing(false);
+      setShowTaskForm(false);
+      setEditingTask(null);
+      showToast("Project archived");
+      await loadProject();
+    } catch (requestError) {
+      showToast(requestError.message, "error");
+    } finally {
+      setArchiving(false);
+    }
+  }
+
+  async function handleRestore() {
+    setArchiving(true);
+    try {
+      await restoreProject(projectId);
+      showToast("Project restored");
+      await loadProject();
+    } catch (requestError) {
+      showToast(requestError.message, "error");
+    } finally {
+      setArchiving(false);
     }
   }
 
@@ -188,9 +223,17 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
               <h1>{project.name}</h1>
               <p>{project.description || "No description provided."}</p>
             </div>
-          {user.role === "admin" && <div className="header-actions">
+          {user.role === "admin" && isArchived && <div className="header-actions">
+              <button type="button" onClick={handleRestore} disabled={archiving}>
+                {archiving ? "Restoring..." : "Restore project"}
+              </button>
+          </div>}
+          {user.role === "admin" && !isArchived && <div className="header-actions">
               <button type="button" onClick={() => setEditing(true)}>
                 Edit project
+              </button>
+              <button type="button" className="button-quiet" onClick={handleArchive} disabled={archiving}>
+                {archiving ? "Archiving..." : "Archive project"}
               </button>
               <button
                 type="button"
@@ -202,6 +245,14 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
               </button>
           </div>}
           </header>
+
+          {isArchived && (
+            <p className="archive-banner" role="status">
+              <strong>This project is archived and read-only.</strong>{" "}
+              Archived by {project.archived_by_name} on {new Date(project.archived_at).toLocaleString()}.
+              {user.role === "admin" && " Restore it to make changes."}
+            </p>
+          )}
 
           {editing && (
             <section className="form-panel">
@@ -225,7 +276,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
           <section>
             <div className="section-header">
               <h2>Tasks</h2>
-              <div className="section-tools"><div className="view-switch"><button type="button" className={view === "list" ? "selected" : ""} onClick={() => setView("list")}>☷ List</button><button type="button" className={view === "board" ? "selected" : ""} onClick={() => setView("board")}>▦ Board</button></div>{user.role === "admin" && <button type="button" className="primary-button" onClick={() => setShowTaskForm(true)}>
+              <div className="section-tools"><div className="view-switch"><button type="button" className={view === "list" ? "selected" : ""} onClick={() => setView("list")}>☷ List</button><button type="button" className={view === "board" ? "selected" : ""} onClick={() => setView("board")}>▦ Board</button></div>{user.role === "admin" && !isArchived && <button type="button" className="primary-button" onClick={() => setShowTaskForm(true)}>
                 ＋ New task
               </button>}
               </div>
@@ -359,7 +410,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                       <select
                         className={`status status-${task.status.toLowerCase().replace(" ", "-")}`}
                         value={task.status}
-                        disabled={statusUpdatingId === task.id}
+                        disabled={isArchived || statusUpdatingId === task.id}
                         aria-label={`Status for ${task.title}`}
                         onChange={(event) =>
                           handleQuickStatus(task.id, event.target.value)
@@ -369,21 +420,21 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                         <option value="In Progress">In Progress</option>
                         <option value="Completed">Completed</option>
                       </select>
-                      {user.role === "admin" && <button
+                      {user.role === "admin" && !isArchived && <button
                         type="button"
                         onClick={() => setEditingTask(task)}
                       >
                         Edit
                       </button>}
                       <button type="button" onClick={() => toggleTimeline(task.id)}>{expandedTimelineId === task.id ? "Hide history" : "History"}</button>
-                      {user.role === "admin" && <button type="button" className="delete-task" aria-label={`Delete ${task.title}`} onClick={() => handleDeleteTask(task)}>×</button>}
+                      {user.role === "admin" && !isArchived && <button type="button" className="delete-task" aria-label={`Delete ${task.title}`} onClick={() => handleDeleteTask(task)}>×</button>}
                     </div>
                     {expandedTimelineId === task.id && <div className="task-timeline">{!activityByTask[task.id] ? <span>Loading activity…</span> : activityByTask[task.id].length === 0 ? <span>No activity recorded yet.</span> : activityByTask[task.id].map((item) => <div className="timeline-entry" key={item.id}><span className="timeline-dot"/><div><strong>{item.details}</strong><time>{new Date(item.created_at).toLocaleString()}</time></div></div>)}</div>}
                   </article>
                 ))}
               </div>
             )}
-            {!taskLoading && !taskError && tasks.length > 0 && view === "board" && <div className="kanban-board">{["Todo", "In Progress", "Completed"].map((status) => <section key={status} className="kanban-column" onDragOver={(event) => event.preventDefault()} onDrop={() => handleDrop(status)}><header><span className={`column-dot dot-${status.toLowerCase().replace(" ", "-")}`} />{status}<span className="column-count">{tasks.filter((task) => task.status === status).length}</span></header>{tasks.filter((task) => task.status === status).map((task) => <article className={`kanban-card ${draggingId === task.id ? "is-dragging" : ""}`} key={task.id} draggable onDragStart={() => setDraggingId(task.id)} onDragEnd={() => setDraggingId(null)}><span className={`priority-badge priority-${task.priority.toLowerCase()}`}>{task.priority}</span><h3>{task.title}</h3><p>{task.description || "No description provided."}</p>{task.due_date && <small className="due-date">◷ {new Date(`${task.due_date}T00:00:00`).toLocaleDateString()}</small>}<footer><span className="task-assignee">{task.assignee_name ? task.assignee_name.split(" ").map((part) => part[0]).join("").slice(0, 2) : "—"}</span>{user.role === "admin" && <button type="button" className="delete-task" aria-label={`Delete ${task.title}`} onClick={() => handleDeleteTask(task)}>×</button>}</footer></article>)}</section>)}</div>}
+            {!taskLoading && !taskError && tasks.length > 0 && view === "board" && <div className="kanban-board">{["Todo", "In Progress", "Completed"].map((status) => <section key={status} className="kanban-column" onDragOver={(event) => event.preventDefault()} onDrop={() => handleDrop(status)}><header><span className={`column-dot dot-${status.toLowerCase().replace(" ", "-")}`} />{status}<span className="column-count">{tasks.filter((task) => task.status === status).length}</span></header>{tasks.filter((task) => task.status === status).map((task) => <article className={`kanban-card ${draggingId === task.id ? "is-dragging" : ""}`} key={task.id} draggable={!isArchived} onDragStart={() => setDraggingId(task.id)} onDragEnd={() => setDraggingId(null)}><span className={`priority-badge priority-${task.priority.toLowerCase()}`}>{task.priority}</span><h3>{task.title}</h3><p>{task.description || "No description provided."}</p>{task.due_date && <small className="due-date">◷ {new Date(`${task.due_date}T00:00:00`).toLocaleDateString()}</small>}<footer><span className="task-assignee">{task.assignee_name ? task.assignee_name.split(" ").map((part) => part[0]).join("").slice(0, 2) : "—"}</span>{user.role === "admin" && !isArchived && <button type="button" className="delete-task" aria-label={`Delete ${task.title}`} onClick={() => handleDeleteTask(task)}>×</button>}</footer></article>)}</section>)}</div>}
           </section>
         </>
       )}
