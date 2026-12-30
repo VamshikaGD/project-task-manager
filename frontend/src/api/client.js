@@ -68,6 +68,10 @@ export function updateProfile(data) {
   return request("/auth/me", { method: "PATCH", body: JSON.stringify(data) });
 }
 
+export function changePassword(data) {
+  return request("/auth/change-password", { method: "POST", body: JSON.stringify(data) });
+}
+
 export function uploadProfilePicture(file) {
   const body = new FormData();
   body.append("file", file);
