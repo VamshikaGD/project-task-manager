@@ -246,3 +246,56 @@ def test_seed_saves_and_keeps_department_and_designation(database):
         assert (user.department, user.designation) == ("Design", "Lead Designer")
     finally:
         db.close()
+
+
+def test_name_and_designation_are_required(client: TestClient):
+    login(client, "admin@test.local", "AdminPass123!")
+    account = {"name": "No Title", "email": "no-title@test.local", "password": "NoTitle123!"}
+    assert client.post("/employees", json=account).status_code == 422
+    assert client.post("/employees", json={**account, "designation": "  "}).status_code == 422
+    assert client.patch("/employees/3", json={"designation": None}).status_code == 422
+    assert client.patch("/employees/3", json={"name": "  "}).status_code == 422
+    assert client.patch("/employees/3", json={"department": "Sales"}).status_code == 200
+
+    assert client.patch("/auth/me", json={"name": "Admin User"}).status_code == 422
+    assert client.patch("/auth/me", json={"name": "Admin User", "designation": " "}).status_code == 422
+    assert client.patch("/auth/me", json={"name": " ", "designation": "Manager"}).status_code == 422
+    updated = client.patch("/auth/me", json={"name": "Admin User", "designation": " Manager "})
+    assert updated.status_code == 200
+    assert updated.json()["designation"] == "Manager"
+
+
+def test_change_password_replaces_password_and_ends_other_sessions(client: TestClient):
+    old, new = "OldPass123!", "NewPass456!"
+    email = "password@test.local"
+
+    def change(current: str, replacement: str) -> int:
+        return client.post("/auth/change-password", json={
+            "current_password": current,
+            "new_password": replacement,
+        }).status_code
+
+    assert change(old, new) == 401
+    login(client, "admin@test.local", "AdminPass123!")
+    assert client.post("/employees", json={
+        "name": "Password User", "email": email, "password": old, "designation": "Tester",
+    }).status_code == 201
+
+    with TestClient(app) as other_browser, TestClient(app) as other_user:
+        login(other_browser, email, old)
+        login(other_user, "employee@test.local", "EmployeePass123!")
+        login(client, email, old)
+
+        assert change("wrong password", new) == 400
+        assert change(old, "short12") == 422
+        assert change(old, old) == 400
+        assert other_browser.get("/auth/me").status_code == 200
+
+        assert change(old, new) == 204
+        assert client.get("/auth/me").status_code == 200
+        assert other_browser.get("/auth/me").status_code == 401
+        assert other_browser.post("/auth/refresh").status_code == 401
+        assert other_user.get("/auth/me").status_code == 200
+
+    assert client.post("/auth/login", json={"email": email, "password": old}).status_code == 401
+    login(client, email, new)
