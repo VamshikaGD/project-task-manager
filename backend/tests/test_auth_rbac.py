@@ -265,6 +265,18 @@ def test_name_and_designation_are_required(client: TestClient):
     assert updated.json()["designation"] == "Manager"
 
 
+def test_admin_must_set_passwords_of_at_least_8_characters(client: TestClient):
+    login(client, "admin@test.local", "AdminPass123!")
+    account = {"name": "Short", "email": "short@test.local", "designation": "Tester"}
+    assert client.post("/employees", json={**account, "password": "1234567"}).status_code == 422
+    created = client.post("/employees", json={**account, "password": "12345678"})
+    assert created.status_code == 201
+    employee_url = f"/employees/{created.json()['id']}"
+    assert client.patch(employee_url, json={"password": "1234567"}).status_code == 422
+    assert client.patch(employee_url, json={"password": "87654321"}).status_code == 200
+    login(client, "short@test.local", "87654321")
+
+
 def test_change_password_replaces_password_and_ends_other_sessions(client: TestClient):
     old, new = "OldPass123!", "NewPass456!"
     email = "password@test.local"

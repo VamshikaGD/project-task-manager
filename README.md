@@ -119,8 +119,9 @@ the employee dashboard. Other forbidden role pages show an access denied
 screen, and unauthenticated navigation returns to login.
 
 Every account needs a name and a designation. Users without a designation are
-asked to add one after login. A new password must have at least 8 characters,
-and the current password must be entered to change it.
+asked to add one after login. New passwords must have at least 8 characters,
+both when an admin creates an account and when users change their own. Users
+must enter their current password to change it.
 
 ## API outline
 
