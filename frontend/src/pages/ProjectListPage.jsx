@@ -6,9 +6,11 @@ import LoadingState from "../components/LoadingState";
 import ProjectCard from "../components/ProjectCard";
 import ProjectForm from "../components/ProjectForm";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 
 export default function ProjectListPage({ onOpenProject }) {
   const { user } = useAuth();
+  const showToast = useToast();
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -34,6 +36,7 @@ export default function ProjectListPage({ onOpenProject }) {
   async function handleCreate(data) {
     await createProject(data);
     setShowCreateForm(false);
+    showToast("Project created");
     await loadProjects();
   }
 
