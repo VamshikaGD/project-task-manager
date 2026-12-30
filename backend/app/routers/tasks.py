@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.schemas.task import TaskActivityRead, TaskCreate, TaskMove, TaskRead, TaskStatus, TaskUpdate
+from app.schemas.task import TaskActivityRead, TaskCreate, TaskMove, TaskPriority, TaskRead, TaskStatus, TaskUpdate
 from app.services import ConflictError, NotFoundError
 from app.services.task_service import (
     create_task,
@@ -72,6 +72,7 @@ def get_project_tasks(
     project_id: int,
     task_status: TaskStatus | None = Query(None, alias="status"),
     assignee_id: int | None = None,
+    priority: TaskPriority | None = None,
     search: str | None = None,
     sort_by: Literal["created_at", "priority", "due_date"] = "created_at",
     sort_order: Literal["asc", "desc"] = "desc",
@@ -92,6 +93,7 @@ def get_project_tasks(
             search,
             sort_by,
             sort_order,
+            priority,
         )
     except NotFoundError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error))

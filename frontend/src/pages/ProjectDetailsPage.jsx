@@ -39,6 +39,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
   const [filters, setFilters] = useState({
     status: "",
     assignee_id: "",
+    priority: "",
     search: "",
     sort_by: "created_at",
     sort_order: "desc",
@@ -159,6 +160,12 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
     const nextFilters = { ...filters, [key]: value };
     setFilters(nextFilters);
     loadTasks(nextFilters);
+  }
+
+  function showBoard() {
+    setView("board");
+    // The board already has one column for each status.
+    if (filters.status) updateFilter("status", "");
   }
 
   async function handleQuickStatus(taskId, status) {
@@ -294,7 +301,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
           <section>
             <div className="section-header">
               <h2>Tasks</h2>
-              <div className="section-tools"><div className="view-switch"><button type="button" className={view === "list" ? "selected" : ""} onClick={() => setView("list")}>☷ List</button><button type="button" className={view === "board" ? "selected" : ""} onClick={() => setView("board")}>▦ Board</button></div>{user.role === "admin" && !isArchived && <button type="button" className="primary-button" onClick={() => setShowTaskForm(true)}>
+              <div className="section-tools"><div className="view-switch"><button type="button" className={view === "list" ? "selected" : ""} onClick={() => setView("list")}>☷ List</button><button type="button" className={view === "board" ? "selected" : ""} onClick={showBoard}>▦ Board</button></div>{user.role === "admin" && !isArchived && <button type="button" className="primary-button" onClick={() => setShowTaskForm(true)}>
                 ＋ New task
               </button>}
               </div>
@@ -338,7 +345,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
             )}
 
             <div className="task-controls">
-              <label>
+              {view === "list" && <label>
                 Status
                 <select
                   value={filters.status}
@@ -349,7 +356,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                   <option value="">All statuses</option>
                   <StatusOptions />
                 </select>
-              </label>
+              </label>}
               {user.role === "admin" && <label>
                 Assignee
                 <select
@@ -367,6 +374,20 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                 </select>
               </label>}
               <label>
+                Priority
+                <select
+                  value={filters.priority}
+                  onChange={(event) =>
+                    updateFilter("priority", event.target.value)
+                  }
+                >
+                  <option value="">All priorities</option>
+                  <option value="High">High</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Low">Low</option>
+                </select>
+              </label>
+              <label>
                 Search
                 <input
                   value={filters.search}
@@ -376,7 +397,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                   placeholder="Title or keyword"
                 />
               </label>
-              <label>
+              {view === "list" && <label>
                 Sort
                 <select
                   value={`${filters.sort_by}:${filters.sort_order}`}
@@ -398,7 +419,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                   <option value="priority:desc">Priority: high to low</option>
                   <option value="priority:asc">Priority: low to high</option>
                 </select>
-              </label>
+              </label>}
             </div>
 
             {taskLoading && <LoadingState label="Loading tasks..." />}

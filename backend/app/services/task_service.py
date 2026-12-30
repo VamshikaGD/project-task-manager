@@ -179,6 +179,7 @@ def list_tasks(
     search: str | None,
     sort_by: str,
     sort_order: str,
+    priority: str | None = None,
 ) -> list[Task]:
     _get_project(db, project_id)
     if assignee_id is not None:
@@ -193,6 +194,8 @@ def list_tasks(
         query = query.filter(Task.status == status)
     if assignee_id is not None:
         query = query.filter(Task.assignee_id == assignee_id)
+    if priority is not None:
+        query = query.filter(Task.priority == priority)
     if search:
         pattern = f"%{search.strip()}%"
         query = query.filter(
