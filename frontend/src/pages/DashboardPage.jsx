@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { getDashboard } from "../api/client";
 import AdminDashboard from "../components/AdminDashboard";
+import EmployeeDashboard from "../components/EmployeeDashboard";
 import ErrorState from "../components/ErrorState";
 import LoadingState from "../components/LoadingState";
 import { useAuth } from "../context/AuthContext";
@@ -44,9 +45,9 @@ export default function DashboardPage() {
 
       {loading && <LoadingState label="Loading dashboard..." />}
       {!loading && error && <ErrorState message={error} onRetry={loadDashboard} />}
-      {!loading && !error && dashboard && user.role === "admin" && (
-        <AdminDashboard data={dashboard} />
-      )}
+      {!loading && !error && dashboard && (user.role === "admin"
+        ? <AdminDashboard data={dashboard} />
+        : <EmployeeDashboard data={dashboard} />)}
     </main>
   );
 }
