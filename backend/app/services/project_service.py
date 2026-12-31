@@ -5,6 +5,7 @@ from app.database import utc_now
 from app.models import Employee, Project, Task
 from app.schemas.project import ProjectCreate, ProjectUpdate
 from app.services.errors import ConflictError, NotFoundError
+from app.storage import delete_stored_files
 
 
 def list_projects(db: Session, archived: bool = False) -> list[Project]:
@@ -100,5 +101,8 @@ def restore_project(db: Session, project_id: int) -> Project:
 def delete_project(db: Session, project_id: int) -> None:
     project = get_project(db, project_id)
     ensure_not_archived(project)
+    # Includes the files of the project's tasks.
+    storage_keys = [attachment.storage_key for attachment in project.attachments]
     db.delete(project)
     db.commit()
+    delete_stored_files(storage_keys)

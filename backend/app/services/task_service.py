@@ -10,6 +10,7 @@ from app.services.errors import ConflictError, InvalidDataError, NotFoundError
 from app.services.issue_service import unlink_task
 from app.services.notification_service import get_admins, notify
 from app.services.project_service import ensure_not_archived
+from app.storage import delete_stored_files
 
 
 def _get_project(db: Session, project_id: int) -> Project:
@@ -201,8 +202,10 @@ def delete_task(db: Session, task_id: int, actor: Employee) -> None:
     task = _get_task(db, task_id)
     ensure_not_archived(task.project)
     unlink_task(db, task, actor)
+    storage_keys = [attachment.storage_key for attachment in task.attachments]
     db.delete(task)
     db.commit()
+    delete_stored_files(storage_keys)
 
 
 def list_tasks(
