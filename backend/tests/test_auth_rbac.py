@@ -176,7 +176,8 @@ def test_employee_project_task_and_dashboard_data_are_scoped(client: TestClient)
     assert [task["title"] for task in client.get("/projects/1/tasks").json()] == ["Employee task"]
     dashboard = client.get("/dashboard").json()
     assert dashboard["total_tasks"] == 1
-    assert len(dashboard["tasks_per_employee"]) == 1
+    assert "workload" not in dashboard
+    assert "projects" not in dashboard
 
 
 def test_switch_user_replaces_session_and_logout_revokes_it(client: TestClient):
@@ -446,10 +447,15 @@ def test_employee_moves_only_own_tasks_and_hidden_cards_keep_their_order(client:
 
 def test_review_counts_priority_filter_and_project_progress(client: TestClient):
     project_id, ids = make_board(client, "Progress", ("One", 2), ("Two", 2), ("Three", 3))
-    before = client.get("/dashboard").json()["review_tasks"]
+
+    def in_review() -> int:
+        rows = client.get("/dashboard").json()["tasks_by_status"]
+        return next(row["count"] for row in rows if row["status"] == "Review")
+
+    before = in_review()
     client.patch(f"/tasks/{ids['One']}", json={"status": "Completed", "priority": "High"})
     client.patch(f"/tasks/{ids['Three']}", json={"status": "Review"})
-    assert client.get("/dashboard").json()["review_tasks"] == before + 1
+    assert in_review() == before + 1
 
     high = client.get(f"/projects/{project_id}/tasks?priority=High").json()
     assert [task["title"] for task in high] == ["One"]
@@ -1023,3 +1029,111 @@ def test_admin_announcements_reach_the_chosen_people(client: TestClient):
     client.cookies.clear()
     assert send(message="Hi", everyone=True).status_code == 401
     assert new_messages(client, OTHER) == []
+
+
+def test_admin_dashboard_matches_the_lists_and_skips_archived_projects(client: TestClient, database):
+    login(client, *ADMIN)
+    before = client.get("/dashboard").json()
+    today = utc_now().date()
+    project_id, ids = make_board(client, "Dash", ("A", 2), ("B", 2), ("C", 3), ("D", 3))
+    client.patch(f"/tasks/{ids['A']}", json={"status": "Completed"})
+    client.patch(f"/tasks/{ids['B']}", json={"status": "Review"})
+    db = database()
+    # A is completed and D is due today, so only B and C are overdue.
+    for title, days in (("A", -5), ("B", -1), ("C", -2), ("D", 0)):
+        db.query(Task).filter(Task.id == ids[title]).update({"due_date": today + timedelta(days=days)})
+    db.commit()
+    db.close()
+    for severity, status in (("Critical", "Open"), ("Critical", "In Progress"), ("Low", "Closed"), ("High", "Resolved")):
+        issue = raise_issue(client, project_id, ADMIN, severity=severity)
+        client.patch(f"/issues/{issue['id']}", json={"status": status})
+
+    def counts(data: dict, key: str, name: str) -> dict:
+        return {row[name]: row["count"] for row in data[key]}
+
+    after = client.get("/dashboard").json()
+    assert after["active_projects"] == before["active_projects"] + 1 == len(client.get("/projects").json())
+    assert after["total_tasks"] == before["total_tasks"] + 4
+    assert after["overdue_tasks"] == before["overdue_tasks"] + 2
+    assert after["open_issues"] == before["open_issues"] + 2
+    status_before = counts(before, "tasks_by_status", "status")
+    assert counts(after, "tasks_by_status", "status") == {
+        "Todo": status_before["Todo"] + 2,
+        "In Progress": status_before["In Progress"],
+        "Review": status_before["Review"] + 1,
+        "Completed": status_before["Completed"] + 1,
+    }
+    assert sum(counts(after, "tasks_by_status", "status").values()) == after["total_tasks"]
+    severity_before = counts(before, "open_issues_by_severity", "severity")
+    assert list(severity_before) == ["Critical", "High", "Medium", "Low"]
+    assert counts(after, "open_issues_by_severity", "severity") == {
+        **severity_before, "Critical": severity_before["Critical"] + 2,
+    }
+    assert {"id": project_id, "name": "Dash", "total_tasks": 4, "completed_tasks": 1} in after["projects"]
+
+    # The browser's date decides what is overdue.
+    tomorrow = client.get("/dashboard", params={"today": str(today + timedelta(days=1))}).json()
+    assert tomorrow["overdue_tasks"] >= after["overdue_tasks"] + 1
+
+    def open_tasks(data: dict) -> dict:
+        return {person["id"]: person["open_tasks"] for person in data["workload"]}
+
+    assert open_tasks(after)[2] == open_tasks(before)[2] + 1
+    assert open_tasks(after)[3] == open_tasks(before)[3] + 2
+    loads = [person["open_tasks"] for person in after["workload"]]
+    assert loads == sorted(loads, reverse=True)
+    client.patch("/employees/3", json={"is_active": False})
+    assert 3 not in open_tasks(client.get("/dashboard").json())
+    client.patch("/employees/3", json={"is_active": True})
+
+    # Archiving removes the project from every number.
+    client.post(f"/projects/{project_id}/archive")
+    assert client.get("/dashboard").json() == before
+
+
+def test_employee_dashboard_shows_only_own_data(client: TestClient, database):
+    worker_id, worker = add_outsider(client, "dash-worker@test.local")
+    login(client, *worker)
+    assert client.get("/dashboard").json() == {
+        "active_projects": 0, "total_tasks": 0, "completed_tasks": 0, "overdue_tasks": [],
+        "due_soon_tasks": [], "assigned_issues": [], "recent_notifications": [],
+    }
+
+    today = utc_now().date()
+    project_id, ids = make_board(
+        client, "Own dash", ("Late", worker_id), ("Today", worker_id), ("Three", worker_id),
+        ("Four", worker_id), ("Done", worker_id), ("No date", worker_id), ("Theirs", 2),
+    )
+    db = database()
+    for title, days in (("Late", -1), ("Today", 0), ("Three", 3), ("Four", 4), ("Done", -1), ("Theirs", -1)):
+        db.query(Task).filter(Task.id == ids[title]).update({"due_date": today + timedelta(days=days)})
+    db.commit()
+    db.close()
+    client.patch(f"/tasks/{ids['Done']}", json={"status": "Completed"})
+    # One issue in a project the worker is not in, one closed, and one for somebody else.
+    outside_id, _ = make_board(client, "Not theirs", ("X", 2))
+    outside = raise_issue(client, outside_id, ADMIN, title="Outside", assignee_id=worker_id)
+    closed = raise_issue(client, project_id, ADMIN, title="Closed", assignee_id=worker_id)
+    client.patch(f"/issues/{closed['id']}", json={"status": "Closed"})
+    raise_issue(client, project_id, ADMIN, title="Other", assignee_id=2)
+
+    login(client, *worker)
+    data = client.get("/dashboard").json()
+    assert (data["active_projects"], data["total_tasks"], data["completed_tasks"]) == (1, 6, 1)
+    assert [task["title"] for task in data["overdue_tasks"]] == ["Late"]
+    assert data["overdue_tasks"][0]["project_name"] == "Own dash"
+    assert [task["title"] for task in data["due_soon_tasks"]] == ["Today", "Three"]
+    assert data["assigned_issues"] == [
+        {"id": outside["id"], "title": "Outside", "severity": "Medium", "status": "Open"}
+    ]
+    assert client.get(f"/issues/{outside['id']}").status_code == 200
+    assert data["recent_notifications"] == client.get("/notifications").json()[:5]
+    assert len(data["recent_notifications"]) == 5
+
+    login(client, *ADMIN)
+    for archived_id in (project_id, outside_id):
+        client.post(f"/projects/{archived_id}/archive")
+    login(client, *worker)
+    data = client.get("/dashboard").json()
+    assert (data["active_projects"], data["total_tasks"], data["completed_tasks"]) == (0, 0, 0)
+    assert data["overdue_tasks"] == data["due_soon_tasks"] == data["assigned_issues"] == []
