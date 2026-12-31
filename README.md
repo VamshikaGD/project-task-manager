@@ -236,7 +236,7 @@ the page.
 - **Admin:** all active projects. Open issues are those with the status Open or
   In Progress. Workload lists every active person: 8 open tasks fill the bar,
   which is green, amber from 5 and red from 8.
-- **Employee:** only their own tasks, notifications and open issues assigned to
+- **Employee:** only their own tasks (also as a chart by status), notifications and open issues assigned to
   them, including issues from projects they are not in.
 - Archived projects are left out of every number.
 - The browser sends its local date, so the overdue numbers match the labels on

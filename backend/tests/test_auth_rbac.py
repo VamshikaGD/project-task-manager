@@ -1095,7 +1095,11 @@ def test_employee_dashboard_shows_only_own_data(client: TestClient, database):
     worker_id, worker = add_outsider(client, "dash-worker@test.local")
     login(client, *worker)
     assert client.get("/dashboard").json() == {
-        "active_projects": 0, "total_tasks": 0, "completed_tasks": 0, "overdue_tasks": [],
+        "active_projects": 0, "total_tasks": 0, "completed_tasks": 0,
+        "tasks_by_status": [
+            {"status": status, "count": 0} for status in ("Todo", "In Progress", "Review", "Completed")
+        ],
+        "overdue_tasks": [],
         "due_soon_tasks": [], "assigned_issues": [], "recent_notifications": [],
     }
 
@@ -1120,6 +1124,7 @@ def test_employee_dashboard_shows_only_own_data(client: TestClient, database):
     login(client, *worker)
     data = client.get("/dashboard").json()
     assert (data["active_projects"], data["total_tasks"], data["completed_tasks"]) == (1, 6, 1)
+    assert [row["count"] for row in data["tasks_by_status"]] == [5, 0, 0, 1]
     assert [task["title"] for task in data["overdue_tasks"]] == ["Late"]
     assert data["overdue_tasks"][0]["project_name"] == "Own dash"
     assert [task["title"] for task in data["due_soon_tasks"]] == ["Today", "Three"]
