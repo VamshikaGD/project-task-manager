@@ -227,6 +227,10 @@ export function markAllNotificationsRead() {
   return request("/notifications/read-all", { method: "POST" });
 }
 
+export function sendAnnouncement(data) {
+  return request("/notifications/announcements", { method: "POST", body: JSON.stringify(data) });
+}
+
 export function getTaskActivity(taskId) {
   return request(`/tasks/${taskId}/activity`);
 }
