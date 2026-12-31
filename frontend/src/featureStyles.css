@@ -46,6 +46,9 @@
 .mention-list button:hover:not(:disabled){background:var(--border);color:var(--text)}
 
 .file-section{display:grid;gap:10px}
+/* Show the files of a task below it, not beside it. */
+@media(min-width:621px){.task-card:has(.file-section){flex-wrap:wrap}.task-card:has(.file-section)>div:first-child{flex:1 1 200px}}
+@media(max-width:620px){.task-card .task-timeline{width:100%}}
 .file-item{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:12px 16px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
 .file-info{flex:1;min-width:200px}
 .file-info strong{display:block;color:var(--text);font-size:12px;overflow-wrap:anywhere}
