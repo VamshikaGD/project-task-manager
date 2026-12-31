@@ -14,8 +14,10 @@ Labels:  (M) mandatory, from the assignment
 - Archived projects are read-only: tasks, issues and files can be viewed
   and downloaded, but not added, changed or deleted until restored.
 - Admins can move any task. Employees can move only their own tasks.
-- Members can raise and comment on issues. Admins assign them.
-  The admin or the assignee changes the status.
+- Members can raise and comment on issues. Admins assign them to any active
+  employee or admin. The admin or the assignee changes the status.
+- An issue assignee from outside the project can open only that issue, and
+  loses access when it is reassigned.
 - Files: PNG, JPEG, WebP and PDF, up to 10 MB.
   The uploader or an admin can delete a file.
 - Notifications refresh every 30 seconds. No WebSockets.

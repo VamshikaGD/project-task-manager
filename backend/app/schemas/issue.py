@@ -106,6 +106,8 @@ class IssueDetail(IssueRead):
     description: str | None
     project_name: str
     is_archived: bool
+    # False for an assignee from outside the project. The route sets it.
+    is_project_member: bool = False
     task_id: int | None
     # Empty when the task belongs to someone else and the user is not an admin.
     task_title: str | None

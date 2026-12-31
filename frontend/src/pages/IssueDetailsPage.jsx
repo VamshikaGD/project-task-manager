@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
-import { addIssueComment, getIssue, getProjectMembers, reopenIssue, updateIssue } from "../api/client";
+import { addIssueComment, getEmployees, getIssue, getProjectMembers, reopenIssue, updateIssue } from "../api/client";
+import AssigneeOptions from "../components/AssigneeOptions";
 import CommentForm from "../components/CommentForm";
 import ErrorState from "../components/ErrorState";
 import LoadingState from "../components/LoadingState";
@@ -16,6 +17,7 @@ export default function IssueDetailsPage({ issueId }) {
   const showToast = useToast();
   const [issue, setIssue] = useState(null);
   const [members, setMembers] = useState([]);
+  const [employees, setEmployees] = useState([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -23,7 +25,9 @@ export default function IssueDetailsPage({ issueId }) {
     setError("");
     try {
       const loaded = await getIssue(issueId);
-      setMembers(await getProjectMembers(loaded.project_id));
+      // An assignee from outside the project may not see its member list.
+      if (loaded.is_project_member) setMembers(await getProjectMembers(loaded.project_id));
+      if (user.role === "admin") setEmployees(await getEmployees());
       setIssue(loaded);
     } catch (requestError) {
       setError(requestError.message);
@@ -61,12 +65,14 @@ export default function IssueDetailsPage({ issueId }) {
   const canReopen = !issue.is_archived
     && ["Resolved", "Closed"].includes(issue.status)
     && (isAdmin || isAssignee || issue.reporter_id === user.id);
-  // Someone who left the project can still be the assignee, so keep them in the list.
-  const assigneeLeft = issue.assignee_id && !members.some((member) => member.id === issue.assignee_id);
+  // The assignee can be mentioned too, even from outside the project.
+  const canMention = issue.is_project_member && issue.assignee_id && !members.some((member) => member.id === issue.assignee_id)
+    ? [...members, { id: issue.assignee_id, name: issue.assignee_name }]
+    : members;
 
   return (
     <main>
-      <a className="issue-back" href={`#/projects/${issue.project_id}/issues`}>&larr; Back to {issue.project_name}</a>
+      {issue.is_project_member && <a className="issue-back" href={`#/projects/${issue.project_id}/issues`}>&larr; Back to {issue.project_name}</a>}
       <header className="page-header detail-header">
         <div>
           <p className="eyebrow">Issue #{issue.id}</p>
@@ -96,8 +102,7 @@ export default function IssueDetailsPage({ issueId }) {
             <dd>{isAdmin && !issue.is_archived
               ? <select className="assignee-select" aria-label="Issue assignee" value={issue.assignee_id || ""} disabled={saving} onChange={(event) => save(updateIssue(issueId, { assignee_id: event.target.value ? Number(event.target.value) : null }), "Assignee updated")}>
                   <option value="">Unassigned</option>
-                  {assigneeLeft && <option value={issue.assignee_id}>{issue.assignee_name}</option>}
-                  {members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
+                  <AssigneeOptions employees={employees} currentId={issue.assignee_id} />
                 </select>
               : issue.assignee_name || "Unassigned"}</dd>
           </div>
@@ -117,7 +122,7 @@ export default function IssueDetailsPage({ issueId }) {
             <p className="plain-text">{comment.body}</p>
           </article>
         ))}
-        {!issue.is_archived && <CommentForm members={members} onSubmit={handleComment} />}
+        {!issue.is_archived && <CommentForm members={canMention} onSubmit={handleComment} />}
       </section>
 
       <section className="form-panel">

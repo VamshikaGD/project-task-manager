@@ -157,11 +157,18 @@ decides this.
 - Members can view, raise, and comment on issues. An employee can link an issue
   only to their own tasks. The linked task must be in the same project, and its
   title is hidden from employees it does not belong to.
-- Only admins assign issues, and only to active project members.
+- Only admins assign issues. They can choose any active employee or admin.
+- An assignee from outside the project can open only that issue: view, comment,
+  change its status, and reopen it. They cannot see the project, its tasks,
+  board, member list, or other issues. If the issue is reassigned, they lose
+  access. `can_open_issue()` in `issue_service.py` is the only place that
+  decides who can open an issue.
 - Admins and the assignee change the status: Open, In Progress, Resolved, or
   Closed. The reporter can also reopen a resolved or closed issue.
-- Typing `@` in a comment lists the members. The API gives employees only the
-  id and name of each member. Comments are shown as plain text.
+- The project members and the issue's assignee can be mentioned. Typing `@` in a
+  comment lists them. The API gives employees only the id and name of each
+  member. An outside assignee gets no list, but can type `@` and a full name.
+  Comments are shown as plain text.
 - Every change is saved in the issue history.
 - Deleting a task keeps its issues and only removes the link. Deleting a
   project deletes its issues.
@@ -214,10 +221,10 @@ Only admins can archive or restore a project. Archiving deletes nothing:
 | GET | `/tasks/calendar?from=YYYY-MM-DD&to=YYYY-MM-DD` | Signed in | Admin sees all; employee sees own |
 | GET | `/projects/{id}/members` | Project members | Id and name of each member |
 | GET/POST | `/projects/{id}/issues` | Project members | List or raise issues |
-| GET | `/issues/{id}` | Project members | Issue with its comments and history |
+| GET | `/issues/{id}` | Project members and the assignee | Issue with its comments and history |
 | PATCH | `/issues/{id}` | Admin; assignee for status only | Assign or change status |
 | POST | `/issues/{id}/reopen` | Admin, reporter or assignee | Reopen a resolved or closed issue |
-| POST | `/issues/{id}/comments` | Project members | Add a comment, with optional @mentions |
+| POST | `/issues/{id}/comments` | Project members and the assignee | Add a comment, with optional @mentions |
 | GET | `/notifications[?before_id={id}]` | Signed in | List own notifications, 50 at a time |
 | GET | `/notifications/unread-count` | Signed in | Count own unread notifications |
 | POST | `/notifications/{id}/read`, `/notifications/read-all` | Signed in; own only | Mark one or all as read |
