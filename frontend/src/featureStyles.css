@@ -14,3 +14,14 @@
 .project-progress{margin:0 0 15px;color:var(--text-soft);font-size:11px;font-weight:600}
 .progress-track{height:6px;margin-top:6px;border-radius:9px;background:var(--surface-soft);overflow:hidden}
 .progress-track span{display:block;height:100%;border-radius:inherit;background:var(--success-dot)}
+
+.notification-bell{position:relative;display:grid;place-items:center;width:31px;height:31px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text-soft)}
+.notification-bell:hover{background:var(--surface-soft)}
+.notification-count{position:absolute;top:-7px;right:-8px;min-width:18px;padding:1px 5px;border-radius:999px;background:var(--danger-text);color:var(--surface);font-size:10px;font-weight:700;line-height:16px;text-align:center}
+.notification-list{display:grid;gap:9px}
+.notification-item{display:flex;align-items:center;gap:12px;padding:6px 14px 6px 6px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.notification-item.is-unread{border-left:4px solid var(--primary);background:var(--primary-soft)}
+.notification-open,.notification-open:hover:not(:disabled){flex:1;min-width:0;padding:9px 10px;background:transparent;box-shadow:none;color:var(--text);text-align:left;transform:none}
+.notification-open strong{display:block;font-size:12px;font-weight:500;overflow-wrap:anywhere}
+.is-unread .notification-open strong{font-weight:700}
+.notification-open time{display:block;margin-top:3px;color:var(--text-muted);font-size:10px;font-weight:500}
