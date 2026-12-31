@@ -1,9 +1,10 @@
 import { useState } from "react";
 
 import { ISSUE_SEVERITIES } from "../issues";
+import AssigneeOptions from "./AssigneeOptions";
 
-// members is only given to admins, because only they can assign issues.
-export default function IssueForm({ tasks, members, onSubmit }) {
+// employees is only given to admins, because only they can assign issues.
+export default function IssueForm({ tasks, employees, onSubmit }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [severity, setSeverity] = useState("Medium");
@@ -59,11 +60,11 @@ export default function IssueForm({ tasks, members, onSubmit }) {
             {tasks.map((task) => <option key={task.id} value={task.id}>{task.title}</option>)}
           </select>
         </label>
-        {members && <label>
+        {employees && <label>
           Assignee
           <select value={assigneeId} onChange={(event) => setAssigneeId(event.target.value)} disabled={saving}>
             <option value="">Unassigned</option>
-            {members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
+            <AssigneeOptions employees={employees} />
           </select>
         </label>}
       </div>

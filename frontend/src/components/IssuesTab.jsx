@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { createIssue, getProjectIssues, getProjectMembers, getProjectTasks } from "../api/client";
+import { createIssue, getEmployees, getProjectIssues, getProjectTasks } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { statusClass } from "../taskStatus";
@@ -14,7 +14,7 @@ export default function IssuesTab({ projectId, isArchived }) {
   const [issues, setIssues] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  // The tasks and members to choose from. Empty while the form is closed.
+  // The tasks and employees to choose from. Empty while the form is closed.
   const [choices, setChoices] = useState(null);
 
   async function loadIssues() {
@@ -35,8 +35,11 @@ export default function IssuesTab({ projectId, isArchived }) {
 
   async function openForm() {
     try {
-      const [tasks, members] = await Promise.all([getProjectTasks(projectId), getProjectMembers(projectId)]);
-      setChoices({ tasks, members });
+      const [tasks, employees] = await Promise.all([
+        getProjectTasks(projectId),
+        user.role === "admin" ? getEmployees() : null,
+      ]);
+      setChoices({ tasks, employees });
     } catch (requestError) {
       showToast(requestError.message, "error");
     }
@@ -61,7 +64,7 @@ export default function IssuesTab({ projectId, isArchived }) {
       {choices && !isArchived && (
         <section className="form-panel">
           <h3>Raise issue</h3>
-          <IssueForm tasks={choices.tasks} members={user.role === "admin" ? choices.members : null} onSubmit={handleCreate} />
+          <IssueForm tasks={choices.tasks} employees={choices.employees} onSubmit={handleCreate} />
           <button type="button" className="secondary-button" onClick={() => setChoices(null)}>Cancel</button>
         </section>
       )}

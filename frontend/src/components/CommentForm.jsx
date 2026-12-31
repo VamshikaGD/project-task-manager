@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 
-// Typing "@" shows the project members. The API finds the "@Name" in the saved text.
+// Typing "@" shows the people who can be mentioned. The API finds the "@Name" in the saved text.
 export default function CommentForm({ members, onSubmit }) {
   const [body, setBody] = useState("");
   const [search, setSearch] = useState(null);
@@ -51,10 +51,10 @@ export default function CommentForm({ members, onSubmit }) {
     <form className="task-form" onSubmit={handleSubmit}>
       <label>
         Add a comment
-        <textarea ref={textarea} value={body} onChange={handleChange} disabled={saving} maxLength="2000" rows="3" placeholder="Type @ to mention a project member" />
+        <textarea ref={textarea} value={body} onChange={handleChange} disabled={saving} maxLength="2000" rows="3" placeholder={members.length > 0 ? "Type @ to mention someone" : ""} />
       </label>
       {matches.length > 0 && (
-        <div className="mention-list" aria-label="Project members">
+        <div className="mention-list" aria-label="People to mention">
           {matches.map((member) => <button type="button" key={member.id} onClick={() => pick(member)}>@{member.name}</button>)}
         </div>
       )}
