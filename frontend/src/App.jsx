@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import IssueDetailsPage from "./pages/IssueDetailsPage";
 import ProjectDetailsPage from "./pages/ProjectDetailsPage";
 import ProjectListPage from "./pages/ProjectListPage";
 import DashboardPage from "./pages/DashboardPage";
@@ -22,8 +23,14 @@ import MyTasksPage from "./pages/MyTasksPage";
 import CreateEmployeePage from "./pages/CreateEmployeePage";
 import CreateAdminPage from "./pages/CreateAdminPage";
 
-function projectIdFromHash() {
-  const match = window.location.hash.match(/^#\/projects\/(\d+)$/);
+// "#/projects/5" opens the Tasks tab, "#/projects/5/board" and "#/projects/5/issues" the others.
+function projectFromHash() {
+  const match = window.location.hash.match(/^#\/projects\/(\d+)(?:\/(board|issues))?$/);
+  return match ? { projectId: Number(match[1]), tab: match[2] || "tasks" } : {};
+}
+
+function issueIdFromHash() {
+  const match = window.location.hash.match(/^#\/issues\/(\d+)$/);
   return match ? Number(match[1]) : null;
 }
 
@@ -47,7 +54,8 @@ function AppContent() {
     window.location.hash = "#/";
   }
 
-  const projectId = projectIdFromHash();
+  const { projectId, tab } = projectFromHash();
+  const issueId = issueIdFromHash();
   const isDashboard = hash === "#/dashboard" || hash === "#/employee/dashboard";
   const isCalendar = hash === "#/calendar";
   const isEmployees = hash === "#/employees";
@@ -94,12 +102,13 @@ function AppContent() {
   else if (isCreateAdmin) page = <RoleBasedRoute role="admin"><CreateAdminPage/></RoleBasedRoute>;
   else if (isTasks) page = <RoleBasedRoute role="employee"><MyTasksPage/></RoleBasedRoute>;
   else if (isCalendar) page = <CalendarPage onOpenProject={(id) => { window.location.hash = `#/projects/${id}`; }}/>
-  else if (projectId) page = <ProjectDetailsPage projectId={projectId} onBack={() => { window.location.hash = user.role === "admin" ? "#/" : "#/"; }}/>
+  else if (issueId) page = <IssueDetailsPage key={issueId} issueId={issueId}/>
+  else if (projectId) page = <ProjectDetailsPage projectId={projectId} tab={tab} onBack={() => { window.location.hash = user.role === "admin" ? "#/" : "#/"; }}/>
   else if (hash === "#/dashboard" || hash === "#/employee/dashboard") page = <DashboardPage onBack={() => { window.location.hash = "#/"; }}/>
   else page = <ProjectListPage onOpenProject={(id) => { window.location.hash = `#/projects/${id}`; }}/>;
 
   return (
-    <ProtectedRoute><div className="app-shell"><Navigation activePage={activePage}/><div className="main-shell"><div className="topbar">    <span>Workspace <b>/</b> {isProfile ? "Account" : isNotifications ? "Notifications" : isEmployees ? "People" : isCreateEmployee ? "Create employee" : isCreateAdmin ? "Create admin" : isTasks ? "My tasks" : isDashboard ? "Overview" : isCalendar ? "Calendar" : projectId ? "Project details" : user.role === "employee" ? "My projects" : "Projects"}</span><span className="topbar-right"><span className="today-label">{user.role === "admin" ? "ADMIN WORKSPACE" : "EMPLOYEE WORKSPACE"}</span><NotificationBell/><ThemeToggle/><UserProfileDropdown/></span></div>{page}</div></div></ProtectedRoute>
+    <ProtectedRoute><div className="app-shell"><Navigation activePage={activePage}/><div className="main-shell"><div className="topbar">    <span>Workspace <b>/</b> {isProfile ? "Account" : isNotifications ? "Notifications" : isEmployees ? "People" : isCreateEmployee ? "Create employee" : isCreateAdmin ? "Create admin" : isTasks ? "My tasks" : isDashboard ? "Overview" : isCalendar ? "Calendar" : projectId ? "Project details" : issueId ? "Issue details" : user.role === "employee" ? "My projects" : "Projects"}</span><span className="topbar-right"><span className="today-label">{user.role === "admin" ? "ADMIN WORKSPACE" : "EMPLOYEE WORKSPACE"}</span><NotificationBell/><ThemeToggle/><UserProfileDropdown/></span></div>{page}</div></div></ProtectedRoute>
   );
 }
 

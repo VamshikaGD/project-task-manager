@@ -25,3 +25,22 @@
 .notification-open strong{display:block;font-size:12px;font-weight:500;overflow-wrap:anywhere}
 .is-unread .notification-open strong{font-weight:700}
 .notification-open time{display:block;margin-top:3px;color:var(--text-muted);font-size:10px;font-weight:500}
+
+.issue-list a{color:var(--text);text-decoration:none}
+.issue-list a:hover{color:var(--primary-text);text-decoration:underline}
+.status-resolved{background:var(--success-bg);color:var(--success-text)}
+.status-closed{background:var(--surface-soft);color:var(--text-muted)}
+.issue-back{display:inline-block;margin-bottom:18px;color:var(--text-muted);font-size:11px;font-weight:600;text-decoration:none}
+.issue-back:hover{color:var(--text)}
+.detail-header h1,.task-card h3{overflow-wrap:anywhere}
+.plain-text{margin:0 0 14px;color:var(--text-soft);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.issue-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;margin:0;padding-top:16px;border-top:1px solid var(--border)}
+.issue-facts dt{margin-bottom:5px;color:var(--text-muted);font-size:10px;font-weight:600}
+.issue-facts dd{margin:0;color:var(--text);font-size:12px;overflow-wrap:anywhere}
+.assignee-select{max-width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);font-size:11px}
+.issue-comment{padding:0 0 4px;margin-bottom:14px;border-bottom:1px solid var(--border);color:var(--text);font-size:12px}
+.issue-comment time{margin-left:6px;color:var(--text-muted);font-size:10px}
+.issue-comment .plain-text{margin:4px 0 10px}
+.mention-list{display:flex;flex-wrap:wrap;gap:6px}
+.mention-list button{padding:6px 10px;background:var(--primary-soft);color:var(--primary-text);font-size:11px}
+.mention-list button:hover:not(:disabled){background:var(--border);color:var(--text)}

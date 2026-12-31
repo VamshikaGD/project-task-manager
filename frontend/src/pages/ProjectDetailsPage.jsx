@@ -16,6 +16,7 @@ import {
 } from "../api/client";
 import DeadlineLabel from "../components/DeadlineLabel";
 import ErrorState from "../components/ErrorState";
+import IssuesTab from "../components/IssuesTab";
 import KanbanBoard from "../components/KanbanBoard";
 import LoadingState from "../components/LoadingState";
 import ProjectForm from "../components/ProjectForm";
@@ -25,7 +26,13 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { statusClass, statusLabel } from "../taskStatus";
 
-export default function ProjectDetailsPage({ projectId, onBack }) {
+const TABS = [
+  { value: "tasks", label: "Tasks" },
+  { value: "board", label: "Board" },
+  { value: "issues", label: "Issues" },
+];
+
+export default function ProjectDetailsPage({ projectId, tab, onBack }) {
   const { user } = useAuth();
   const showToast = useToast();
   const [project, setProject] = useState(null);
@@ -49,7 +56,6 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
   const [taskLoading, setTaskLoading] = useState(false);
   const [taskError, setTaskError] = useState("");
   const [statusUpdatingId, setStatusUpdatingId] = useState(null);
-  const [view, setView] = useState("list");
   const [moving, setMoving] = useState(false);
   const [expandedTimelineId, setExpandedTimelineId] = useState(null);
   const [activityByTask, setActivityByTask] = useState({});
@@ -163,10 +169,13 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
     loadTasks(nextFilters);
   }
 
-  function showBoard() {
-    setView("board");
+  useEffect(() => {
     // The board already has one column for each status.
-    if (filters.status) updateFilter("status", "");
+    if (tab === "board" && filters.status) updateFilter("status", "");
+  }, [tab]);
+
+  function openTab(value) {
+    window.location.hash = `#/projects/${projectId}${value === "tasks" ? "" : `/${value}`}`;
   }
 
   async function handleQuickStatus(taskId, status) {
@@ -299,10 +308,16 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
             </section>
           )}
 
-          <section>
+          <div className="view-switch project-tabs">
+            {TABS.map(({ value, label }) => <button type="button" key={value} className={tab === value ? "selected" : ""} aria-pressed={tab === value} onClick={() => openTab(value)}>{label}</button>)}
+          </div>
+
+          {tab === "issues" && <IssuesTab projectId={projectId} isArchived={isArchived} />}
+
+          {tab !== "issues" && <section>
             <div className="section-header">
-              <h2>Tasks</h2>
-              <div className="section-tools"><div className="view-switch"><button type="button" className={view === "list" ? "selected" : ""} onClick={() => setView("list")}>☷ List</button><button type="button" className={view === "board" ? "selected" : ""} onClick={showBoard}>▦ Board</button></div>{user.role === "admin" && !isArchived && <button type="button" className="primary-button" onClick={() => setShowTaskForm(true)}>
+              <h2>{tab === "board" ? "Board" : "Tasks"}</h2>
+              <div className="section-tools">{user.role === "admin" && !isArchived && <button type="button" className="primary-button" onClick={() => setShowTaskForm(true)}>
                 ＋ New task
               </button>}
               </div>
@@ -346,7 +361,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
             )}
 
             <div className="task-controls">
-              {view === "list" && <label>
+              {tab === "tasks" && <label>
                 Status
                 <select
                   value={filters.status}
@@ -398,7 +413,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                   placeholder="Title or keyword"
                 />
               </label>
-              {view === "list" && <label>
+              {tab === "tasks" && <label>
                 Sort
                 <select
                   value={`${filters.sort_by}:${filters.sort_order}`}
@@ -430,7 +445,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
             {!taskLoading && !taskError && tasks.length === 0 && (
               <p className="state-message">This project has no tasks yet.</p>
             )}
-            {!taskLoading && !taskError && tasks.length > 0 && view === "list" && (
+            {!taskLoading && !taskError && tasks.length > 0 && tab === "tasks" && (
               <div className="task-list">
                 {tasks.map((task) => (
                   <article key={task.id} className="task-card">
@@ -470,7 +485,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                 ))}
               </div>
             )}
-            {!taskLoading && !taskError && tasks.length > 0 && view === "board" && (
+            {!taskLoading && !taskError && tasks.length > 0 && tab === "board" && (
               <KanbanBoard
                 tasks={tasks}
                 canDrag={!isArchived && !moving}
@@ -479,7 +494,7 @@ export default function ProjectDetailsPage({ projectId, onBack }) {
                 onDelete={handleDeleteTask}
               />
             )}
-          </section>
+          </section>}
         </>
       )}
     </main>
