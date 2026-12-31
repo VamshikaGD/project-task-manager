@@ -23,9 +23,9 @@ import MyTasksPage from "./pages/MyTasksPage";
 import CreateEmployeePage from "./pages/CreateEmployeePage";
 import CreateAdminPage from "./pages/CreateAdminPage";
 
-// "#/projects/5" opens the Tasks tab, "#/projects/5/board" and "#/projects/5/issues" the others.
+// "#/projects/5" opens the Tasks tab, "#/projects/5/board" the Board tab, and so on.
 function projectFromHash() {
-  const match = window.location.hash.match(/^#\/projects\/(\d+)(?:\/(board|issues))?$/);
+  const match = window.location.hash.match(/^#\/projects\/(\d+)(?:\/(board|issues|files))?$/);
   return match ? { projectId: Number(match[1]), tab: match[2] || "tasks" } : {};
 }
 

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base, utc_now
 
 if TYPE_CHECKING:
+    from app.models.attachment import Attachment
     from app.models.employee import Employee
     from app.models.issue import Issue
     from app.models.task import Task
@@ -34,6 +35,9 @@ class Project(Base):
 
     archived_by_user: Mapped["Employee | None"] = relationship()
     tasks: Mapped[list["Task"]] = relationship(
+        back_populates="project", cascade="all, delete-orphan"
+    )
+    attachments: Mapped[list["Attachment"]] = relationship(
         back_populates="project", cascade="all, delete-orphan"
     )
     issues: Mapped[list["Issue"]] = relationship(
