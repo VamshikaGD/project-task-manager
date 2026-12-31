@@ -1,4 +1,5 @@
 from collections.abc import Generator
+from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -6,7 +7,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.database import Base, get_db
+from app.database import Base, get_db, utc_now
 from app.main import app
 from app.models import Employee, Project, Task
 from app.schemas.employee import EmployeeCreate
@@ -546,3 +547,30 @@ def test_notifications_are_private(client: TestClient):
 
     older = client.get(f"/notifications?before_id={item['id']}").json()
     assert all(row["id"] < item["id"] for row in older)
+
+
+def test_due_date_cannot_be_set_before_today(client: TestClient, database):
+    project_id, ids = make_board(client, "Due dates", ("Late", 2))
+    tasks_url, task_url = f"/projects/{project_id}/tasks", f"/tasks/{ids['Late']}"
+    today = utc_now().date()
+    yesterday = str(today - timedelta(days=1))
+
+    refused = client.post(tasks_url, json={"title": "Past", "due_date": yesterday})
+    assert refused.status_code == 422
+    assert "cannot be before today" in refused.json()["detail"]
+    assert client.post(tasks_url, json={"title": "Today", "due_date": str(today)}).status_code == 201
+    assert client.patch(task_url, json={"due_date": yesterday}).status_code == 422
+    assert client.patch(task_url, json={"due_date": str(today)}).status_code == 200
+
+    # Make the task overdue. It can still be edited, moved and completed.
+    db = database()
+    db.query(Task).filter(Task.id == ids["Late"]).update({"due_date": today - timedelta(days=1)})
+    db.commit()
+    db.close()
+    assert client.patch(task_url, json={"title": "Renamed", "due_date": yesterday}).status_code == 200
+    assert client.patch(task_url, json={"due_date": str(today - timedelta(days=2))}).status_code == 422
+    login(client, *EMPLOYEE)
+    assert client.post(f"{task_url}/move", json={"status": "Review"}).status_code == 200
+    assert client.patch(task_url, json={"status": "Completed"}).status_code == 200
+    login(client, *ADMIN)
+    assert client.patch(task_url, json={"due_date": None}).status_code == 200

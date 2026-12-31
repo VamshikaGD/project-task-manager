@@ -22,6 +22,9 @@ Labels:  (M) mandatory, from the assignment
 - Nobody is notified about their own action.
 - "Due soon" = due within 3 days and not completed.
   "Overdue" = due date has passed and not completed.
+- A due date cannot be before today. Checked only when it is set or changed,
+  so overdue tasks can still be edited, moved and completed. The date picker
+  uses the user's local date and the backend uses the UTC date.
 - Permissions are always checked in the backend, not only in the UI.
 
 

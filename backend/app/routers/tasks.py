@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.schemas.task import TaskActivityRead, TaskCreate, TaskMove, TaskPriority, TaskRead, TaskStatus, TaskUpdate
-from app.services import ConflictError, NotFoundError
+from app.services import ConflictError, InvalidDataError, NotFoundError
 from app.services.task_service import (
     create_task,
     delete_task,
@@ -65,6 +65,8 @@ def add_task(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error))
     except ConflictError as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error))
+    except InvalidDataError as error:
+        raise HTTPException(status_code=422, detail=str(error))
 
 
 @router.get("/projects/{project_id}/tasks", response_model=list[TaskRead])
@@ -129,6 +131,8 @@ def edit_task(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error))
     except ConflictError as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error))
+    except InvalidDataError as error:
+        raise HTTPException(status_code=422, detail=str(error))
 
 
 @router.post("/tasks/{task_id}/move", response_model=TaskRead)

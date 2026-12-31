@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { iso } from "../dates";
 import StatusOptions from "./StatusOptions";
 
 export default function TaskForm({
@@ -20,11 +21,21 @@ export default function TaskForm({
   const [dueDate, setDueDate] = useState(initialTask?.due_date || "");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const today = iso(new Date());
 
   async function handleSubmit(event) {
     event.preventDefault();
     if (!title.trim()) {
       setError("Task title cannot be blank.");
+      return;
+    }
+    if (event.target.elements.dueDate.validity.badInput) {
+      setError("Enter a complete due date.");
+      return;
+    }
+    // An overdue task keeps its old date, so check only a new or changed one.
+    if (dueDate && dueDate !== initialTask?.due_date && dueDate < today) {
+      setError("The due date cannot be before today.");
       return;
     }
 
@@ -47,7 +58,7 @@ export default function TaskForm({
   }
 
   return (
-    <form className="task-form" onSubmit={handleSubmit}>
+    <form className="task-form" onSubmit={handleSubmit} noValidate>
       <label>
         Task title
         <input
@@ -105,7 +116,7 @@ export default function TaskForm({
         </label>
         <label>
           Due date
-          <input type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} disabled={saving} />
+          <input type="date" name="dueDate" min={today} value={dueDate} onChange={(event) => setDueDate(event.target.value)} disabled={saving} />
         </label>
       </div>
       {error && (

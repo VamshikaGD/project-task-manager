@@ -138,6 +138,10 @@ goes back and an error is shown.
 "Due soon" means due within 3 days, and "Overdue" means the due date has
 passed. Completed tasks show neither.
 
+A new or changed due date cannot be before today. A task that is already
+overdue can still be edited, moved, and completed. The date picker uses your
+local date and the API uses the UTC date.
+
 Existing PostgreSQL databases are updated at startup without changing any task
 status. An older local SQLite database cannot save the Review status: stop the
 backend, delete `backend/task_management.db`, and run `python -m app.seed`.
