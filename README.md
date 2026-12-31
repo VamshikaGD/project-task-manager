@@ -10,6 +10,7 @@ TaskFlow is a React and FastAPI project management app with role-aware admin and
 - Four column Kanban board with drag and drop. Status and card order are saved.
 - Overdue and due soon labels on tasks.
 - Issues with severity, status, comments, @mentions and history.
+- File attachments on projects and tasks, with image previews.
 - Notifications for task and issue changes, with an unread count.
 - Project archive and restore, with a separate Archived tab.
 - Employee task list and dashboard scoped to the signed in employee.
@@ -42,7 +43,8 @@ Open `http://localhost:5173`. The API is available at
 `http://localhost:8000`, and its documentation is at
 `http://localhost:8000/docs`.
 
-Backend uploads and PostgreSQL data are stored in Docker volumes. To create
+PostgreSQL data and attached files are stored in Docker volumes, so they
+survive a container rebuild. To create
 demo accounts in the Docker backend:
 
 ```powershell
@@ -60,7 +62,7 @@ docker compose --env-file .env -f docker-compose.prod.yml up -d
 ```
 
 Stop the local stack with `docker compose --env-file .env -f docker-compose.build.yml down`.
-Add `-v` only when you also want to delete the PostgreSQL and uploads volumes.
+Add `-v` only when you also want to delete the PostgreSQL, uploads, and file storage volumes.
 
 ## Start with PostgreSQL on Windows
 
@@ -149,7 +151,7 @@ backend, delete `backend/task_management.db`, and run `python -m app.seed`.
 
 ## Issues
 
-Each project page has Tasks, Board, and Issues tabs. Project members are all
+Each project page has Tasks, Board, Issues, and Files tabs. Project members are all
 admins, plus employees with a task in that project. Deactivated users are not
 members. `get_project_members()` in `project_service.py` is the only place that
 decides this.
@@ -172,6 +174,22 @@ decides this.
 - Every change is saved in the issue history.
 - Deleting a task keeps its issues and only removes the link. Deleting a
   project deletes its issues.
+
+## Files
+
+- Files can be added to a project in its **Files** tab, or to a task with its
+  **Files** button on the **Tasks** tab.
+- PNG, JPEG, WebP, and PDF files up to 10 MB are allowed. The API finds the type
+  from the file's first bytes, not from its name, and stops reading a file once
+  it passes the limit.
+- All project members see project files. A task's files are seen only by admins
+  and the task's assignee, so they follow the task when it is reassigned.
+  Outside issue assignees get no files.
+- The uploader or an admin can delete a file, while they can still see it.
+- Files are stored in `backend/storage/` under random names. The original name
+  is only shown as text. Files leave the API only through the download route,
+  which checks permission.
+- Deleting a task or project also deletes its stored files.
 
 ## Notifications
 
@@ -196,12 +214,16 @@ Only admins can archive or restore a project. Archiving deletes nothing:
   Employees see only their own tasks there, as in active projects.
 - The project is read-only. The API answers `409` to any attempt to edit or
   delete it, to add, change or delete its tasks, or to raise, change or comment
-  on its issues. Issues can still be viewed.
+  on its issues, or to add or delete files. Issues can still be viewed, and
+  files can still be viewed and downloaded.
 - The project leaves the active list, and its tasks leave **My tasks** and the
   calendar. Dashboard totals still include them.
 - Restoring the project makes everything editable again, exactly as it was.
 
 ## API outline
+
+An upload sends the file itself as the request body, with its name in the
+address: `POST /projects/{id}/attachments?name=photo.png`.
 
 | Method | Endpoint | Access | Purpose |
 | --- | --- | --- | --- |
@@ -225,6 +247,10 @@ Only admins can archive or restore a project. Archiving deletes nothing:
 | PATCH | `/issues/{id}` | Admin; assignee for status only | Assign or change status |
 | POST | `/issues/{id}/reopen` | Admin, reporter or assignee | Reopen a resolved or closed issue |
 | POST | `/issues/{id}/comments` | Project members and the assignee | Add a comment, with optional @mentions |
+| GET/POST | `/projects/{id}/attachments` | Project members | List or upload files; employees see project files and their own tasks' files |
+| GET/POST | `/tasks/{id}/attachments` | Admin or assigned employee | List or upload files of a task |
+| GET | `/attachments/{id}/download` | Same as the file's project or task | Download a file |
+| DELETE | `/attachments/{id}` | Admin or uploader | Delete a file |
 | GET | `/notifications[?before_id={id}]` | Signed in | List own notifications, 50 at a time |
 | GET | `/notifications/unread-count` | Signed in | Count own unread notifications |
 | POST | `/notifications/{id}/read`, `/notifications/read-all` | Signed in; own only | Mark one or all as read |
@@ -328,6 +354,20 @@ erDiagram
         TEXT details
         DATETIME created_at
     }
+    ATTACHMENTS {
+        INTEGER id PK
+        INTEGER project_id FK
+        INTEGER task_id FK
+        INTEGER uploader_id FK
+        TEXT name
+        TEXT content_type
+        INTEGER size
+        TEXT storage_key UK
+        DATETIME created_at
+    }
+    PROJECTS ||--o{ ATTACHMENTS : has
+    TASKS |o--o{ ATTACHMENTS : has
+    EMPLOYEES ||--o{ ATTACHMENTS : uploads
     PROJECTS ||--o{ ISSUES : contains
     TASKS |o--o{ ISSUES : linked
     EMPLOYEES ||--o{ ISSUES : reports
@@ -350,6 +390,7 @@ backend/app/
   models/       SQLAlchemy models
   routers/      Auth, employees, projects, tasks, dashboard APIs
   schemas/      Pydantic request and response validation
+  storage.py    Saves and deletes attached files
   security.py   Password hashing, JWT cookies, session and RBAC dependencies
   services/     Database operations
 frontend/src/

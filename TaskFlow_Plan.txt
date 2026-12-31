@@ -216,18 +216,18 @@ and every step appears in its history.
 ----------------------------------------------------------------------
 PHASE 8 - ATTACHMENTS
 Branch: feature/attachments
-[ ] (M) Create the attachments table: project, optional task, name, type,
+[x] (M) Create the attachments table: project, optional task, name, type,
         size, storage key, uploader, upload date.
-[ ] (M) Store files in backend/storage/ under random names, not in the
+[x] (M) Store files in backend/storage/ under random names, not in the
         database and not in the public uploads folder.
-[ ] (M) Add a Docker volume for storage in both compose files.
-[ ] (M) Upload to a project or a task.
-[ ] (M) Check the size and real file contents on the server.
+[x] (M) Add a Docker volume for storage in both compose files.
+[x] (M) Upload to a project or a task.
+[x] (M) Check the size and real file contents on the server.
         Do not trust the filename or the browser's file type.
-[ ] (M) Show name, type, size, uploader and upload date.
-[ ] (M) Preview images. Download files only after a permission check.
-[ ] (M) Employees can open files on their projects and their own tasks only.
-[ ] (M) Uploader or admin can delete. Delete the stored file too, including
+[x] (M) Show name, type, size, uploader and upload date.
+[x] (M) Preview images. Download files only after a permission check.
+[x] (M) Employees can open files on their projects and their own tasks only.
+[x] (M) Uploader or admin can delete. Delete the stored file too, including
         when its task or project is deleted.
 Commits:
     feat: add attachments table and file storage
