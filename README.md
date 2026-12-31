@@ -9,7 +9,8 @@ TaskFlow is a React and FastAPI project management app with role-aware admin and
 - Project and task management, assignment, task status changes, filtering, and progress on project cards.
 - Four column Kanban board with drag and drop. Status and card order are saved.
 - Overdue and due soon labels on tasks.
-- Notifications for task assignments and status changes, with an unread count.
+- Issues with severity, status, comments, @mentions and history.
+- Notifications for task and issue changes, with an unread count.
 - Project archive and restore, with a separate Archived tab.
 - Employee task list and dashboard scoped to the signed in employee.
 - Day, week, and month deadline calendar; team workload indicators; task activity history.
@@ -146,14 +147,37 @@ Existing PostgreSQL databases are updated at startup without changing any task
 status. An older local SQLite database cannot save the Review status: stop the
 backend, delete `backend/task_management.db`, and run `python -m app.seed`.
 
+## Issues
+
+Each project page has Tasks, Board, and Issues tabs. Project members are all
+admins, plus employees with a task in that project. Deactivated users are not
+members. `get_project_members()` in `project_service.py` is the only place that
+decides this.
+
+- Members can view, raise, and comment on issues. An employee can link an issue
+  only to their own tasks. The linked task must be in the same project, and its
+  title is hidden from employees it does not belong to.
+- Only admins assign issues, and only to active project members.
+- Admins and the assignee change the status: Open, In Progress, Resolved, or
+  Closed. The reporter can also reopen a resolved or closed issue.
+- Typing `@` in a comment lists the members. The API gives employees only the
+  id and name of each member. Comments are shown as plain text.
+- Every change is saved in the issue history.
+- Deleting a task keeps its issues and only removes the link. Deleting a
+  project deletes its issues.
+
 ## Notifications
 
 - An employee is notified when a task is assigned or reassigned to them.
 - Admins and the assignee are notified when a task's status changes, whether
   the task was edited or its card was moved.
+- When an issue is raised, only the admins, its assignee, and the assignee of
+  the linked task are notified.
+- A user is notified when an issue is assigned to them or when a comment
+  mentions them.
 - Nobody is notified about their own action, and deactivated users get nothing.
 - The bell and the notifications page refresh every 30 seconds.
-- Opening a notification goes to its project and marks it as read. Users can
+- Opening a notification goes to its project or issue and marks it as read. Users can
   only see and change their own notifications.
 
 ## Archived projects
@@ -164,7 +188,8 @@ Only admins can archive or restore a project. Archiving deletes nothing:
 - The project and its tasks can still be viewed from the **Archived** tab.
   Employees see only their own tasks there, as in active projects.
 - The project is read-only. The API answers `409` to any attempt to edit or
-  delete it, or to add, change or delete its tasks.
+  delete it, to add, change or delete its tasks, or to raise, change or comment
+  on its issues. Issues can still be viewed.
 - The project leaves the active list, and its tasks leave **My tasks** and the
   calendar. Dashboard totals still include them.
 - Restoring the project makes everything editable again, exactly as it was.
@@ -187,6 +212,12 @@ Only admins can archive or restore a project. Archiving deletes nothing:
 | POST | `/tasks/{id}/move` | Admin; employee moves own | Move a card to a column and place |
 | GET | `/tasks/{id}/activity` | Admin or assigned employee | Task history |
 | GET | `/tasks/calendar?from=YYYY-MM-DD&to=YYYY-MM-DD` | Signed in | Admin sees all; employee sees own |
+| GET | `/projects/{id}/members` | Project members | Id and name of each member |
+| GET/POST | `/projects/{id}/issues` | Project members | List or raise issues |
+| GET | `/issues/{id}` | Project members | Issue with its comments and history |
+| PATCH | `/issues/{id}` | Admin; assignee for status only | Assign or change status |
+| POST | `/issues/{id}/reopen` | Admin, reporter or assignee | Reopen a resolved or closed issue |
+| POST | `/issues/{id}/comments` | Project members | Add a comment, with optional @mentions |
 | GET | `/notifications[?before_id={id}]` | Signed in | List own notifications, 50 at a time |
 | GET | `/notifications/unread-count` | Signed in | Count own unread notifications |
 | POST | `/notifications/{id}/read`, `/notifications/read-all` | Signed in; own only | Mark one or all as read |
@@ -263,6 +294,38 @@ erDiagram
         DATETIME read_at
         DATETIME created_at
     }
+    ISSUES {
+        INTEGER id PK
+        INTEGER project_id FK
+        INTEGER task_id FK
+        INTEGER reporter_id FK
+        INTEGER assignee_id FK
+        TEXT title
+        TEXT description
+        TEXT severity
+        TEXT status
+        DATETIME created_at
+        DATETIME updated_at
+    }
+    ISSUE_COMMENTS {
+        INTEGER id PK
+        INTEGER issue_id FK
+        INTEGER author_id FK
+        TEXT body
+        DATETIME created_at
+    }
+    ISSUE_ACTIVITIES {
+        INTEGER id PK
+        INTEGER issue_id FK
+        INTEGER actor_id FK
+        TEXT details
+        DATETIME created_at
+    }
+    PROJECTS ||--o{ ISSUES : contains
+    TASKS |o--o{ ISSUES : linked
+    EMPLOYEES ||--o{ ISSUES : reports
+    ISSUES ||--o{ ISSUE_COMMENTS : has
+    ISSUES ||--o{ ISSUE_ACTIVITIES : records
     EMPLOYEES ||--o{ NOTIFICATIONS : receives
     EMPLOYEES ||--o{ AUTH_SESSIONS : owns
     EMPLOYEES ||--o{ TASKS : assigned
