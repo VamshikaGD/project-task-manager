@@ -158,8 +158,9 @@ export function deleteTask(taskId) {
   return request(`/tasks/${taskId}`, { method: "DELETE" });
 }
 
-export function getDashboard() {
-  return request("/dashboard");
+// today is the local date, so "overdue" matches the labels on tasks.
+export function getDashboard(today) {
+  return request(`/dashboard?today=${today}`);
 }
 
 // Only the id and name of each project member.

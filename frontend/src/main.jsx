@@ -8,6 +8,7 @@ import "./styles.css";
 import "./featureStyles.css";
 import "./authStyles.css";
 import "./toastStyles.css";
+import "./dashboardStyles.css";
 
 // Set the saved theme before the first render, so the page does not flash.
 applyTheme(getTheme());
