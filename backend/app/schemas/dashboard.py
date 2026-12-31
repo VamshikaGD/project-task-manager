@@ -56,6 +56,7 @@ class EmployeeDashboard(BaseModel):
     active_projects: int
     total_tasks: int
     completed_tasks: int
+    tasks_by_status: list[StatusCount]
     overdue_tasks: list[DashboardTask]
     due_soon_tasks: list[DashboardTask]
     assigned_issues: list[DashboardIssue]

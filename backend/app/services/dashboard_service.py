@@ -1,3 +1,4 @@
+from collections import Counter
 from datetime import date, timedelta
 from typing import get_args
 
@@ -38,6 +39,11 @@ def _open_issues(db: Session, *columns) -> Query:
     )
 
 
+def _count_statuses(counts: dict[str, int]) -> list[StatusCount]:
+    """Every status in board order, including those with no tasks."""
+    return [StatusCount(status=status, count=counts.get(status, 0)) for status in get_args(TaskStatus)]
+
+
 def get_admin_dashboard(db: Session, today: date) -> AdminDashboard:
     projects = list_projects(db)
     task_counts = count_tasks(db)
@@ -60,9 +66,7 @@ def get_admin_dashboard(db: Session, today: date) -> AdminDashboard:
         total_tasks=sum(by_status.values()),
         overdue_tasks=_tasks(db).filter(Task.status != "Completed", Task.due_date < today).count(),
         open_issues=sum(by_severity.values()),
-        tasks_by_status=[
-            StatusCount(status=status, count=by_status.get(status, 0)) for status in get_args(TaskStatus)
-        ],
+        tasks_by_status=_count_statuses(by_status),
         open_issues_by_severity=[
             SeverityCount(severity=severity, count=by_severity.get(severity, 0))
             for severity in get_args(IssueSeverity)
@@ -102,6 +106,7 @@ def get_employee_dashboard(db: Session, user: Employee, today: date) -> Employee
         active_projects=len({task.project_id for task in tasks}),
         total_tasks=len(tasks),
         completed_tasks=sum(task.status == "Completed" for task in tasks),
+        tasks_by_status=_count_statuses(Counter(task.status for task in tasks)),
         overdue_tasks=[task for task in with_deadline if task.due_date < today],
         due_soon_tasks=[task for task in with_deadline if today <= task.due_date <= last_soon_day],
         assigned_issues=[

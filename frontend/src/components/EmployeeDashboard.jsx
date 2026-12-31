@@ -3,13 +3,13 @@ import { useToast } from "../context/ToastContext";
 import { announceNotificationsChanged } from "../notifications";
 import { statusClass } from "../taskStatus";
 import DeadlineLabel from "./DeadlineLabel";
+import DonutChart from "./DonutChart";
 import ProgressBar from "./ProgressBar";
 import StatCard from "./StatCard";
 
 export default function EmployeeDashboard({ data }) {
   const showToast = useToast();
   const deadlines = [...data.overdue_tasks, ...data.due_soon_tasks];
-  const percent = data.total_tasks ? Math.round((data.completed_tasks / data.total_tasks) * 100) : 0;
 
   // The same as on the Notifications page: mark it as read, then follow its link.
   async function openNotification(item) {
@@ -39,7 +39,7 @@ export default function EmployeeDashboard({ data }) {
           {data.total_tasks === 0
             ? <p className="dashboard-empty">You have no tasks yet. New ones will show up here.</p>
             : <div className="my-progress">
-                <strong>{percent}%</strong>
+                <DonutChart rows={data.tasks_by_status} />
                 <ProgressBar completed={data.completed_tasks} total={data.total_tasks} />
               </div>}
         </section>

@@ -83,7 +83,7 @@ i.slice-in-progress{background:var(--chart-progress)}
 i.slice-review{background:var(--chart-review)}
 i.slice-completed{background:var(--chart-completed)}
 
-.my-progress>strong{font:700 34px Manrope,sans-serif;letter-spacing:-1px}
+.my-progress .bar-text{margin-top:18px}
 .my-progress .bar-track{height:12px;border-radius:6px}
 
 @media(max-width:850px){.dashboard-panels{grid-template-columns:minmax(0,1fr)}}
