@@ -154,9 +154,9 @@ def move_one_task(
 
 
 @router.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
-def remove_task(task_id: int, db: Session = Depends(get_db), _admin=Depends(require_admin)):
+def remove_task(task_id: int, db: Session = Depends(get_db), admin: Employee = Depends(require_admin)):
     try:
-        delete_task(db, task_id)
+        delete_task(db, task_id, admin)
     except NotFoundError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error))
     except ConflictError as error:

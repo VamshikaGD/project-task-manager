@@ -7,6 +7,7 @@ from app.database import utc_now
 from app.models import Employee, Project, Task, TaskActivity
 from app.schemas.task import TaskCreate, TaskMove, TaskUpdate
 from app.services.errors import ConflictError, InvalidDataError, NotFoundError
+from app.services.issue_service import unlink_task
 from app.services.notification_service import get_admins, notify
 from app.services.project_service import ensure_not_archived
 
@@ -196,9 +197,10 @@ def list_calendar_tasks(db: Session, from_date: date, to_date: date) -> list[Tas
     )
 
 
-def delete_task(db: Session, task_id: int) -> None:
+def delete_task(db: Session, task_id: int, actor: Employee) -> None:
     task = _get_task(db, task_id)
     ensure_not_archived(task.project)
+    unlink_task(db, task, actor)
     db.delete(task)
     db.commit()
 
