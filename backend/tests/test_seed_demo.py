@@ -79,11 +79,11 @@ def test_demo_numbers_and_workload_colours(db):
     demo.seed_demo(db)
     today = utc_now().date()
     data = get_admin_dashboard(db, today)
-    assert db.query(Employee).filter(Employee.email.like("%@example.com")).count() == 10
-    assert data.active_projects == 6 + 1  # and the user's own project
-    assert db.query(Project).filter(Project.archived_at.is_not(None)).count() == 2
+    assert db.query(Employee).filter(Employee.email.like("%@example.com")).count() == 22
+    assert data.active_projects == 14 + 1  # and the user's own project
+    assert db.query(Project).filter(Project.archived_at.is_not(None)).count() == 4
     assert all(row.count for row in data.tasks_by_status)
-    assert data.overdue_tasks == 5
+    assert data.overdue_tasks == 10
     assert all(row.count for row in data.open_issues_by_severity if row.severity != "Low")
     for column, values in ((Issue.status, 4), (Issue.severity, 4)):
         assert len(db.query(column).distinct().all()) == values
@@ -128,8 +128,8 @@ def test_demo_dates_are_in_a_sensible_order(db):
 def test_demo_follows_the_permission_rules(db):
     demo.seed_demo(db)
     issues = db.query(Issue).all()
-    assert len(issues) == len(ISSUES) == 15
-    assert sum(len(project["tasks"]) for project in PROJECTS) == 51
+    assert len(issues) == len(ISSUES) == 35
+    assert sum(len(project["tasks"]) for project in PROJECTS) == 123
     for issue in issues:
         assert is_project_member(db, issue.project_id, issue.reporter)
         for activity in issue.activities:
@@ -152,4 +152,5 @@ def test_demo_follows_the_permission_rules(db):
         content = storage.get_stored_path(file.storage_key).read_bytes()
         assert len(content) == file.size
         assert file.content_type == ("image/png" if file.name.endswith(".png") else "application/pdf")
+    assert all(task.description for task in db.query(Task).filter(Task.id > 1))
     assert db.query(TaskActivity).count() and db.query(IssueActivity).count()

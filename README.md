@@ -106,9 +106,9 @@ There are two commands. Run them where the backend runs, as shown above:
 
 - `python -m app.seed` creates the admin and 5 employees. If they exist, it
   **resets** their passwords, reactivates them and restores their roles.
-- `python -m app.seed_demo` fills the app for a presentation: 10 employees, 6
-  active and 2 archived projects, 51 tasks, 15 issues, notifications, two
-  announcements and 6 sample files. It creates missing accounts and never
+- `python -m app.seed_demo` fills the app for a presentation: 22 employees, 14
+  active and 4 archived projects, 123 tasks, 35 issues, notifications, four
+  announcements and 14 sample files. It creates missing accounts and never
   changes existing data. All dates fit the day it runs. Running it again adds
   nothing while a demo project is still there.
 
