@@ -15,10 +15,10 @@ function refreshSession() {
   return refreshRequest;
 }
 
-async function request(path, options = {}) {
-  const isForm = options.body instanceof FormData;
+// Sends a request, refreshes an expired session once, and turns failures into errors.
+async function send(path, options = {}) {
   const headers = { ...options.headers };
-  if (!isForm && options.body !== undefined) headers["Content-Type"] = "application/json";
+  if (typeof options.body === "string") headers["Content-Type"] = "application/json";
   const run = () => fetch(`${API_URL}${path}`, { ...options, credentials: "include", headers });
   let response = await run();
   if (response.status === 401 && !NO_REFRESH_PATHS.includes(path)) {
@@ -42,6 +42,11 @@ async function request(path, options = {}) {
     throw new Error(message);
   }
 
+  return response;
+}
+
+async function request(path, options) {
+  const response = await send(path, options);
   if (response.status === 204) {
     return null;
   }
@@ -184,6 +189,25 @@ export function reopenIssue(issueId) {
 
 export function addIssueComment(issueId, body) {
   return request(`/issues/${issueId}/comments`, { method: "POST", body: JSON.stringify({ body }) });
+}
+
+// owner is "projects/5" or "tasks/7".
+export function getFiles(owner) {
+  return request(`/${owner}/attachments`);
+}
+
+// The request body is the file itself.
+export function uploadFile(owner, file) {
+  return request(`/${owner}/attachments?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
+}
+
+export async function downloadFile(fileId) {
+  const response = await send(`/attachments/${fileId}/download`);
+  return response.blob();
+}
+
+export function deleteFile(fileId) {
+  return request(`/attachments/${fileId}`, { method: "DELETE" });
 }
 
 // Without beforeId this is the newest page. With it, the page before that one.

@@ -16,6 +16,7 @@ import {
 } from "../api/client";
 import DeadlineLabel from "../components/DeadlineLabel";
 import ErrorState from "../components/ErrorState";
+import FileList from "../components/FileList";
 import IssuesTab from "../components/IssuesTab";
 import KanbanBoard from "../components/KanbanBoard";
 import LoadingState from "../components/LoadingState";
@@ -30,6 +31,7 @@ const TABS = [
   { value: "tasks", label: "Tasks" },
   { value: "board", label: "Board" },
   { value: "issues", label: "Issues" },
+  { value: "files", label: "Files" },
 ];
 
 export default function ProjectDetailsPage({ projectId, tab, onBack }) {
@@ -58,6 +60,7 @@ export default function ProjectDetailsPage({ projectId, tab, onBack }) {
   const [statusUpdatingId, setStatusUpdatingId] = useState(null);
   const [moving, setMoving] = useState(false);
   const [expandedTimelineId, setExpandedTimelineId] = useState(null);
+  const [openFilesId, setOpenFilesId] = useState(null);
   const [activityByTask, setActivityByTask] = useState({});
 
   const isArchived = Boolean(project?.archived_at);
@@ -101,7 +104,7 @@ export default function ProjectDetailsPage({ projectId, tab, onBack }) {
 
   async function handleDelete() {
     const confirmed = window.confirm(
-      "Delete this project? Its tasks will also be deleted. This cannot be undone.",
+      "Delete this project? Its tasks, issues and files will also be deleted. This cannot be undone.",
     );
     if (!confirmed) {
       return;
@@ -314,7 +317,9 @@ export default function ProjectDetailsPage({ projectId, tab, onBack }) {
 
           {tab === "issues" && <IssuesTab projectId={projectId} isArchived={isArchived} />}
 
-          {tab !== "issues" && <section>
+          {tab === "files" && <FileList owner={`projects/${projectId}`} isArchived={isArchived} />}
+
+          {(tab === "tasks" || tab === "board") && <section>
             <div className="section-header">
               <h2>{tab === "board" ? "Board" : "Tasks"}</h2>
               <div className="section-tools">{user.role === "admin" && !isArchived && <button type="button" className="primary-button" onClick={() => setShowTaskForm(true)}>
@@ -478,9 +483,11 @@ export default function ProjectDetailsPage({ projectId, tab, onBack }) {
                         Edit
                       </button>}
                       <button type="button" onClick={() => toggleTimeline(task.id)}>{expandedTimelineId === task.id ? "Hide history" : "History"}</button>
+                      <button type="button" onClick={() => setOpenFilesId(openFilesId === task.id ? null : task.id)}>{openFilesId === task.id ? "Hide files" : "Files"}</button>
                       {user.role === "admin" && !isArchived && <button type="button" className="delete-task" aria-label={`Delete ${task.title}`} onClick={() => handleDeleteTask(task)}>×</button>}
                     </div>
                     {expandedTimelineId === task.id && <div className="task-timeline">{!activityByTask[task.id] ? <span>Loading activity…</span> : activityByTask[task.id].length === 0 ? <span>No activity recorded yet.</span> : activityByTask[task.id].map((item) => <div className="timeline-entry" key={item.id}><span className="timeline-dot"/><div><strong>{item.details}</strong><time>{new Date(item.created_at).toLocaleString()}</time></div></div>)}</div>}
+                    {openFilesId === task.id && <div className="task-timeline"><FileList owner={`tasks/${task.id}`} isArchived={isArchived} /></div>}
                   </article>
                 ))}
               </div>
