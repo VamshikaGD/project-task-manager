@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.models import Employee, Project, Task, TaskActivity
 from app.schemas.task import TaskCreate, TaskMove, TaskUpdate
 from app.services.errors import ConflictError, NotFoundError
+from app.services.notification_service import get_admins, notify
 from app.services.project_service import ensure_not_archived
 
 
@@ -40,10 +41,23 @@ def _next_position(db: Session, project_id: int, status: str) -> int:
     return 0 if last is None else last + 1
 
 
-def create_task(db: Session, project_id: int, data: TaskCreate) -> Task:
-    ensure_not_archived(_get_project(db, project_id))
-    if data.assignee_id is not None:
-        _get_employee(db, data.assignee_id)
+def _notify_assigned(db: Session, task: Task, project: Project, assignee: Employee | None, actor: Employee) -> None:
+    message = f'{actor.name} assigned you to "{task.title}" in {project.name}'
+    notify(db, [assignee], message, f"#/projects/{project.id}", actor)
+
+
+def _notify_status_changed(
+    db: Session, task: Task, previous: str, assignee: Employee | None, actor: Employee
+) -> None:
+    old, new = ("To Do" if status == "Todo" else status for status in (previous, task.status))
+    message = f'{actor.name} moved "{task.title}" from {old} to {new}'
+    notify(db, [*get_admins(db), assignee], message, f"#/projects/{task.project_id}", actor)
+
+
+def create_task(db: Session, project_id: int, data: TaskCreate, actor: Employee) -> Task:
+    project = _get_project(db, project_id)
+    ensure_not_archived(project)
+    assignee = _get_employee(db, data.assignee_id) if data.assignee_id is not None else None
 
     task = Task(
         project_id=project_id,
@@ -56,6 +70,7 @@ def create_task(db: Session, project_id: int, data: TaskCreate) -> Task:
         due_date=data.due_date,
     )
     db.add(task)
+    _notify_assigned(db, task, project, assignee, actor)
     db.commit()
     db.refresh(task)
     _record_activity(db, task.id, "created", "Task created")
@@ -66,12 +81,13 @@ def get_task(db: Session, task_id: int) -> Task:
     return _get_task(db, task_id)
 
 
-def update_task(db: Session, task_id: int, data: TaskUpdate) -> Task:
+def update_task(db: Session, task_id: int, data: TaskUpdate, actor: Employee) -> Task:
     task = _get_task(db, task_id)
     ensure_not_archived(task.project)
     values = data.model_dump(exclude_unset=True)
-    if "assignee_id" in values and values["assignee_id"] is not None:
-        _get_employee(db, values["assignee_id"])
+    previous_status, previous_assignee_id = task.status, task.assignee_id
+    assignee_id = values.get("assignee_id", task.assignee_id)
+    assignee = _get_employee(db, assignee_id) if assignee_id is not None else None
 
     if "status" in values and values["status"] != task.status:
         task.position = _next_position(db, task.project_id, values["status"])
@@ -84,12 +100,15 @@ def update_task(db: Session, task_id: int, data: TaskUpdate) -> Task:
                 changes.append(("status", f"Status changed from {previous} to {value}"))
             elif field == "assignee_id":
                 old_name = task.assignee.name if task.assignee else "Unassigned"
-                new_employee = _get_employee(db, value) if value is not None else None
-                new_name = new_employee.name if new_employee else "Unassigned"
+                new_name = assignee.name if assignee else "Unassigned"
                 changes.append(("assignment", f"Assignee changed from {old_name} to {new_name}"))
             else:
                 changes.append(("updated", f"{field.replace('_', ' ').capitalize()} updated"))
         setattr(task, field, value)
+    if task.assignee_id != previous_assignee_id:
+        _notify_assigned(db, task, task.project, assignee, actor)
+    if task.status != previous_status:
+        _notify_status_changed(db, task, previous_status, assignee, actor)
     db.commit()
     db.refresh(task)
     for action, details in changes:
@@ -97,7 +116,7 @@ def update_task(db: Session, task_id: int, data: TaskUpdate) -> Task:
     return task
 
 
-def move_task(db: Session, task_id: int, data: TaskMove) -> Task:
+def move_task(db: Session, task_id: int, data: TaskMove, actor: Employee) -> Task:
     task = _get_task(db, task_id)
     # Lock the project row, so two moves at the same time cannot mix up the order.
     db.refresh(task.project, with_for_update=True)
@@ -130,6 +149,8 @@ def move_task(db: Session, task_id: int, data: TaskMove) -> Task:
                 {Task.position: position, Task.updated_at: Task.updated_at},
                 synchronize_session=False,
             )
+    if previous != data.status:
+        _notify_status_changed(db, task, previous, task.assignee, actor)
     db.commit()
     if previous != data.status:
         _record_activity(db, task.id, "status", f"Status changed from {previous} to {data.status}")

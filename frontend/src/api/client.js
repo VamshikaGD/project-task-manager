@@ -157,6 +157,23 @@ export function getDashboard() {
   return request("/dashboard");
 }
 
+// Without beforeId this is the newest page. With it, the page before that one.
+export function getNotifications(beforeId) {
+  return request(`/notifications${beforeId ? `?before_id=${beforeId}` : ""}`);
+}
+
+export function getUnreadCount() {
+  return request("/notifications/unread-count");
+}
+
+export function markNotificationRead(notificationId) {
+  return request(`/notifications/${notificationId}/read`, { method: "POST" });
+}
+
+export function markAllNotificationsRead() {
+  return request("/notifications/read-all", { method: "POST" });
+}
+
 export function getTaskActivity(taskId) {
   return request(`/tasks/${taskId}/activity`);
 }

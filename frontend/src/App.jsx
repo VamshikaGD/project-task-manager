@@ -6,6 +6,7 @@ import DashboardPage from "./pages/DashboardPage";
 import CalendarPage from "./pages/CalendarPage";
 import Navigation from "./components/Navigation";
 import UserProfileDropdown from "./components/UserProfileDropdown";
+import NotificationBell from "./components/NotificationBell";
 import ThemeToggle from "./components/ThemeToggle";
 import ProtectedRoute from "./components/ProtectedRoute";
 import RoleBasedRoute from "./components/RoleBasedRoute";
@@ -16,6 +17,7 @@ import Unauthorized from "./pages/Unauthorized";
 import EmployeesPage from "./pages/EmployeesPage";
 import UserProfilePage from "./pages/UserProfilePage";
 import CompleteProfilePage from "./pages/CompleteProfilePage";
+import NotificationsPage from "./pages/NotificationsPage";
 import MyTasksPage from "./pages/MyTasksPage";
 import CreateEmployeePage from "./pages/CreateEmployeePage";
 import CreateAdminPage from "./pages/CreateAdminPage";
@@ -52,8 +54,9 @@ function AppContent() {
   const isCreateEmployee = hash === "#/admin/create-employee";
   const isCreateAdmin = hash === "#/admin/create-admin";
   const isProfile = hash.startsWith("#/profile");
+  const isNotifications = hash === "#/notifications";
   const isTasks = hash === "#/employee/tasks";
-  const activePage = isProfile ? "profile" : user?.role === "employee"
+  const activePage = isProfile ? "profile" : isNotifications ? "notifications" : user?.role === "employee"
     ? (isDashboard ? "employee-dashboard" : isTasks ? "employee-tasks" : isCalendar ? "calendar" : "projects")
     : isEmployees ? "employees" : isCreateEmployee ? "create-employee" : isCreateAdmin ? "create-admin" : isDashboard ? "dashboard" : isCalendar ? "calendar" : "projects";
 
@@ -85,6 +88,7 @@ function AppContent() {
 
   let page;
   if (isProfile) page = <UserProfilePage />;
+  else if (isNotifications) page = <NotificationsPage />;
   else if (isEmployees) page = <RoleBasedRoute role="admin"><EmployeesPage/></RoleBasedRoute>;
   else if (isCreateEmployee) page = <RoleBasedRoute role="admin"><CreateEmployeePage/></RoleBasedRoute>;
   else if (isCreateAdmin) page = <RoleBasedRoute role="admin"><CreateAdminPage/></RoleBasedRoute>;
@@ -95,7 +99,7 @@ function AppContent() {
   else page = <ProjectListPage onOpenProject={(id) => { window.location.hash = `#/projects/${id}`; }}/>;
 
   return (
-    <ProtectedRoute><div className="app-shell"><Navigation activePage={activePage}/><div className="main-shell"><div className="topbar">    <span>Workspace <b>/</b> {isProfile ? "Account" : isEmployees ? "People" : isCreateEmployee ? "Create employee" : isCreateAdmin ? "Create admin" : isTasks ? "My tasks" : isDashboard ? "Overview" : isCalendar ? "Calendar" : projectId ? "Project details" : user.role === "employee" ? "My projects" : "Projects"}</span><span className="topbar-right"><span className="today-label">{user.role === "admin" ? "ADMIN WORKSPACE" : "EMPLOYEE WORKSPACE"}</span><ThemeToggle/><UserProfileDropdown/></span></div>{page}</div></div></ProtectedRoute>
+    <ProtectedRoute><div className="app-shell"><Navigation activePage={activePage}/><div className="main-shell"><div className="topbar">    <span>Workspace <b>/</b> {isProfile ? "Account" : isNotifications ? "Notifications" : isEmployees ? "People" : isCreateEmployee ? "Create employee" : isCreateAdmin ? "Create admin" : isTasks ? "My tasks" : isDashboard ? "Overview" : isCalendar ? "Calendar" : projectId ? "Project details" : user.role === "employee" ? "My projects" : "Projects"}</span><span className="topbar-right"><span className="today-label">{user.role === "admin" ? "ADMIN WORKSPACE" : "EMPLOYEE WORKSPACE"}</span><NotificationBell/><ThemeToggle/><UserProfileDropdown/></span></div>{page}</div></div></ProtectedRoute>
   );
 }
 
