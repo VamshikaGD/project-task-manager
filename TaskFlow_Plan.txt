@@ -254,18 +254,18 @@ Done when: an employee cannot send one, and a blank message is refused.
 ----------------------------------------------------------------------
 PHASE 9 - DASHBOARDS
 Branch: feature/dashboard
-[ ] (R) Admin: totals for projects, tasks, overdue tasks and open issues.
-[ ] (R) Admin: task status chart, project progress and team workload.
-[ ] (R) Employee: greeting, own totals, due soon and overdue tasks,
+[x] (R) Admin: totals for projects, tasks, overdue tasks and open issues.
+[x] (R) Admin: task status chart, project progress and team workload.
+[x] (R) Employee: greeting, own totals, due soon and overdue tasks,
         own progress and recent notifications.
-[ ] (R) Leave archived projects out of the totals.
-[ ] (R) Colourful, attractive dashboards that work in both themes: coloured
+[x] (R) Leave archived projects out of the totals.
+[x] (R) Colourful, attractive dashboards that work in both themes: coloured
         stat cards with icons, and clear charts.
-[ ] (R) Remove the "Balanced", "Busy" and "High load" labels.
-[ ] (R) Workload bar shows open tasks and a percentage, such as
+[x] (R) Remove the "Balanced", "Busy" and "High load" labels.
+[x] (R) Workload bar shows open tasks and a percentage, such as
         "4 open tasks · 50%". 8 open tasks = 100%. Bar colour: green, then
         amber from 5, then red from 8.
-[ ] (R) Check the layout on mobile and in both themes.
+[x] (R) Check the layout on mobile and in both themes.
 Commits:
     feat: extend dashboard data
     feat: redesign admin dashboard
