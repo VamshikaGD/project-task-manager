@@ -30,6 +30,7 @@ services:
       - "${BACKEND_HOST_PORT}:8000"
     volumes:
       - taskflow-uploads:/app/uploads
+      - taskflow-storage:/app/storage
     depends_on:
       database:
         condition: service_healthy
@@ -55,3 +56,4 @@ services:
 volumes:
   taskflow-postgres:
   taskflow-uploads:
+  taskflow-storage:
