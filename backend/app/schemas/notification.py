@@ -20,3 +20,24 @@ class NotificationRead(BaseModel):
 
 class UnreadCount(BaseModel):
     unread: int
+
+
+class AnnouncementCreate(BaseModel):
+    message: str
+    # True sends to all active users, and user_ids is ignored.
+    everyone: bool = False
+    user_ids: list[int] = []
+
+    @field_validator("message")
+    @classmethod
+    def validate_message(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("message cannot be blank")
+        if len(value) > 300:
+            raise ValueError("message cannot exceed 300 characters")
+        return value
+
+
+class AnnouncementSent(BaseModel):
+    sent: int

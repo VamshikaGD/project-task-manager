@@ -2,7 +2,8 @@ from sqlalchemy.orm import Query, Session
 
 from app.database import utc_now
 from app.models import Employee, Notification
-from app.services.errors import NotFoundError
+from app.schemas.notification import AnnouncementCreate
+from app.services.errors import InvalidDataError, NotFoundError
 
 PAGE_SIZE = 50
 
@@ -13,8 +14,9 @@ def notify(
     message: str,
     link: str,
     actor: Employee,
-) -> None:
-    """Add one notification for each user. The caller saves them with db.commit().
+) -> int:
+    """Add one notification for each user and return how many were added.
+    The caller saves them with db.commit().
 
     Skips empty values, deactivated users, duplicates and the actor, who is the
     person that made the change.
@@ -22,6 +24,20 @@ def notify(
     recipient_ids = {user.id for user in users if user and user.is_active and user.id != actor.id}
     for user_id in recipient_ids:
         db.add(Notification(user_id=user_id, message=message, link=link))
+    return len(recipient_ids)
+
+
+def send_announcement(db: Session, data: AnnouncementCreate, sender: Employee) -> int:
+    query = db.query(Employee)
+    if not data.everyone:
+        query = query.filter(Employee.id.in_(data.user_ids))
+    message = f"Announcement from {sender.name}: {data.message}"
+    # notify() skips the sender and deactivated users.
+    sent = notify(db, query.all(), message, "#/notifications", sender)
+    if sent == 0:
+        raise InvalidDataError("Select at least one active person other than yourself")
+    db.commit()
+    return sent
 
 
 def get_admins(db: Session) -> list[Employee]:
