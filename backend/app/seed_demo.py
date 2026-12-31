@@ -11,7 +11,7 @@ from datetime import datetime, time, timedelta, timezone
 from sqlalchemy.orm import Session
 
 from app.database import Base, SessionLocal, engine, upgrade_schema, utc_now
-from app.demo_data import ANNOUNCEMENTS, FILES, ISSUES, NEW_EMPLOYEES, PROJECTS
+from app.demo_data import ANNOUNCEMENTS, FILES, ISSUES, NEW_EMPLOYEES, PROJECTS, TASK_DETAILS
 from app.models import (
     Attachment,
     Employee,
@@ -154,6 +154,7 @@ def add_project(db: Session, data: dict, people: dict[str, Employee]) -> tuple[P
             project_id=project.id,
             assignee_id=assignee.id,
             title=title,
+            description=TASK_DETAILS[title],
             status=status,
             priority=priority,
             position=next_position[status],
