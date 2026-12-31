@@ -92,7 +92,7 @@ export default function NotificationsPage() {
           <h1>Notifications</h1>
           <p>Open a notification to go to its project.</p>
         </div>
-        <button type="button" className="button-quiet" onClick={markAllRead} disabled={!items.some((item) => !item.read_at)}>
+        <button type="button" className="button-quiet" onClick={markAllRead} disabled={items.length === 0}>
           Mark all as read
         </button>
       </header>
