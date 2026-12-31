@@ -1,4 +1,4 @@
-from sqlalchemy import case, func
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.database import utc_now
@@ -37,6 +37,22 @@ def get_project(db: Session, project_id: int) -> Project:
     if project is None:
         raise NotFoundError(f"Project {project_id} was not found")
     return project
+
+
+def get_project_members(db: Session, project_id: int) -> list[Employee]:
+    """The one rule for project members: admins, plus employees with a task in
+    the project. Deactivated users are left out."""
+    task_assignees = select(Task.assignee_id).where(Task.project_id == project_id)
+    return (
+        db.query(Employee)
+        .filter(Employee.is_active, or_(Employee.role == "admin", Employee.id.in_(task_assignees)))
+        .order_by(Employee.name)
+        .all()
+    )
+
+
+def is_project_member(db: Session, project_id: int, user: Employee) -> bool:
+    return any(member.id == user.id for member in get_project_members(db, project_id))
 
 
 def create_project(db: Session, data: ProjectCreate) -> Project:
