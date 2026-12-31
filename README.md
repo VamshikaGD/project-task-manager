@@ -14,8 +14,12 @@ TaskFlow is a React and FastAPI project management app with role-aware admin and
 - Notifications for task and issue changes, with an unread count.
 - Announcements from admins to everyone or to chosen people.
 - Project archive and restore, with a separate Archived tab.
-- Employee task list and dashboard scoped to the signed in employee.
-- Day, week, and month deadline calendar; team workload indicators; task activity history.
+- Admin dashboard with totals, tasks by status, open issues by severity, project
+  progress and team workload.
+- Employee dashboard with own totals, progress, deadlines, assigned issues and
+  recent notifications.
+- Employee task list scoped to the signed in employee.
+- Day, week, and month deadline calendar; task activity history.
 - Admin employee account creation, role management, and account deactivation.
 - Self service profile edits and password changes.
 - Light and dark themes, saved in the browser, and pop-up messages for success and errors.
@@ -221,8 +225,22 @@ Only admins can archive or restore a project. Archiving deletes nothing:
   on its issues, or to add or delete files. Issues can still be viewed, and
   files can still be viewed and downloaded.
 - The project leaves the active list, and its tasks leave **My tasks** and the
-  calendar. Dashboard totals still include them.
+  calendar. The dashboard leaves out the project, its tasks and its issues.
 - Restoring the project makes everything editable again, exactly as it was.
+
+## Dashboards
+
+`GET /dashboard` returns different data for each role. The API decides this, not
+the page.
+
+- **Admin:** all active projects. Open issues are those with the status Open or
+  In Progress. Workload lists every active person: 8 open tasks fill the bar,
+  which is green, amber from 5 and red from 8.
+- **Employee:** only their own tasks, notifications and open issues assigned to
+  them, including issues from projects they are not in.
+- Archived projects are left out of every number.
+- The browser sends its local date, so the overdue numbers match the labels on
+  the tasks.
 
 ## API outline
 
@@ -259,7 +277,7 @@ address: `POST /projects/{id}/attachments?name=photo.png`.
 | GET | `/notifications/unread-count` | Signed in | Count own unread notifications |
 | POST | `/notifications/{id}/read`, `/notifications/read-all` | Signed in; own only | Mark one or all as read |
 | POST | `/notifications/announcements` | Admin | Send a message to everyone or to chosen people |
-| GET | `/dashboard` | Signed in | Role scoped dashboard statistics |
+| GET | `/dashboard[?today=YYYY-MM-DD]` | Signed in | Admin sees all active projects; employee sees own data |
 
 Access cookies last 15 minutes. Refresh sessions last 8 hours unless Remember
 me is selected, then they last 30 days. When the access cookie has expired, the

@@ -104,7 +104,7 @@ function AppContent() {
   else if (isCalendar) page = <CalendarPage onOpenProject={(id) => { window.location.hash = `#/projects/${id}`; }}/>
   else if (issueId) page = <IssueDetailsPage key={issueId} issueId={issueId}/>
   else if (projectId) page = <ProjectDetailsPage projectId={projectId} tab={tab} onBack={() => { window.location.hash = user.role === "admin" ? "#/" : "#/"; }}/>
-  else if (hash === "#/dashboard" || hash === "#/employee/dashboard") page = <DashboardPage onBack={() => { window.location.hash = "#/"; }}/>
+  else if (hash === "#/dashboard" || hash === "#/employee/dashboard") page = <DashboardPage/>
   else page = <ProjectListPage onOpenProject={(id) => { window.location.hash = `#/projects/${id}`; }}/>;
 
   return (

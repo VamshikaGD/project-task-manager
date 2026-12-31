@@ -404,7 +404,7 @@
                 "exec": [
                   "pm.test(\"Returns 200\", function () { pm.response.to.have.status(200); });",
                   "const body = pm.response.json();",
-                  "pm.test(\"Dashboard has required fields\", function () { pm.expect(body).to.have.all.keys(\"total_projects\", \"total_tasks\", \"completed_tasks\", \"pending_tasks\", \"in_progress_tasks\", \"review_tasks\", \"tasks_per_employee\"); });"
+                  "pm.test(\"Dashboard has required fields\", function () { pm.expect(body).to.have.all.keys(\"active_projects\", \"total_tasks\", \"overdue_tasks\", \"open_issues\", \"tasks_by_status\", \"open_issues_by_severity\", \"projects\", \"workload\"); });"
                 ],
                 "type": "text/javascript"
               }
