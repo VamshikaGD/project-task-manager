@@ -6,7 +6,12 @@ from app.models import Employee, Issue, IssueActivity, IssueComment, Task
 from app.schemas.issue import IssueCreate, IssueUpdate
 from app.services.errors import ConflictError, InvalidDataError, NotFoundError
 from app.services.notification_service import get_admins, notify
-from app.services.project_service import ensure_not_archived, get_project, get_project_members
+from app.services.project_service import (
+    ensure_not_archived,
+    get_project,
+    get_project_members,
+    is_project_member,
+)
 
 
 def list_issues(db: Session, project_id: int) -> list[Issue]:
@@ -26,13 +31,21 @@ def get_issue(db: Session, issue_id: int) -> Issue:
     return issue
 
 
-def _get_assignee(db: Session, project_id: int, assignee_id: int | None) -> Employee | None:
+def can_open_issue(db: Session, issue: Issue, user: Employee) -> bool:
+    """The one rule for opening an issue: project members, plus its current assignee.
+
+    An assignee from outside the project gets this issue only, not the project.
+    """
+    return issue.assignee_id == user.id or is_project_member(db, issue.project_id, user)
+
+
+def _get_assignee(db: Session, assignee_id: int | None) -> Employee | None:
     if assignee_id is None:
         return None
-    for member in get_project_members(db, project_id):
-        if member.id == assignee_id:
-            return member
-    raise InvalidDataError("An issue can only be assigned to an active project member")
+    assignee = db.query(Employee).filter(Employee.id == assignee_id, Employee.is_active).first()
+    if assignee is None:
+        raise InvalidDataError("An issue can only be assigned to an active employee or admin")
+    return assignee
 
 
 def _record_activity(db: Session, issue: Issue, details: str, actor: Employee) -> None:
@@ -48,7 +61,7 @@ def _notify_assigned(db: Session, issue: Issue, assignee: Employee | None, actor
 def create_issue(db: Session, project_id: int, data: IssueCreate, actor: Employee) -> Issue:
     project = get_project(db, project_id)
     ensure_not_archived(project)
-    assignee = _get_assignee(db, project_id, data.assignee_id)
+    assignee = _get_assignee(db, data.assignee_id)
     task = None
     if data.task_id is not None:
         task = db.query(Task).filter(Task.id == data.task_id, Task.project_id == project_id).first()
@@ -89,7 +102,7 @@ def update_issue(db: Session, issue: Issue, data: IssueUpdate, actor: Employee) 
     values = data.model_dump(exclude_unset=True)
 
     if "assignee_id" in values and values["assignee_id"] != issue.assignee_id:
-        assignee = _get_assignee(db, issue.project_id, values["assignee_id"])
+        assignee = _get_assignee(db, values["assignee_id"])
         old_name = issue.assignee_name or "Unassigned"
         new_name = assignee.name if assignee else "Unassigned"
         issue.assignee_id = values["assignee_id"]
@@ -111,14 +124,14 @@ def reopen_issue(db: Session, issue: Issue, actor: Employee) -> Issue:
     return update_issue(db, issue, IssueUpdate(status="Open"), actor)
 
 
-def find_mentioned(body: str, members: list[Employee]) -> list[Employee]:
-    """Members whose "@Name" is in the text."""
+def find_mentioned(body: str, people: list[Employee]) -> list[Employee]:
+    """The people whose "@Name" is in the text."""
     mentioned = []
     # Longest names first, so "@Ann Lee" does not also count as "@Ann".
-    for name in sorted({member.name for member in members}, key=len, reverse=True):
+    for name in sorted({person.name for person in people}, key=len, reverse=True):
         body, count = re.subn(rf"(?<!\w)@{re.escape(name)}(?!\w)", " ", body, flags=re.IGNORECASE)
         if count:
-            mentioned += [member for member in members if member.name == name]
+            mentioned += [person for person in people if person.name == name]
     return mentioned
 
 
@@ -126,7 +139,10 @@ def add_comment(db: Session, issue: Issue, body: str, actor: Employee) -> Issue:
     ensure_not_archived(issue.project)
     db.add(IssueComment(issue_id=issue.id, author_id=actor.id, body=body))
     _record_activity(db, issue, "Comment added", actor)
-    mentioned = find_mentioned(body, get_project_members(db, issue.project_id))
+    people = get_project_members(db, issue.project_id)
+    if issue.assignee and issue.assignee not in people:
+        people.append(issue.assignee)
+    mentioned = find_mentioned(body, people)
     message = f'{actor.name} mentioned you in issue "{issue.title}"'
     notify(db, mentioned, message, f"#/issues/{issue.id}", actor)
     db.commit()
