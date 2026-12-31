@@ -7,6 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base, utc_now
 
 if TYPE_CHECKING:
+    from app.models.attachment import Attachment
     from app.models.employee import Employee
     from app.models.issue import Issue
     from app.models.project import Project
@@ -51,6 +52,9 @@ class Task(Base):
         back_populates="task",
         cascade="all, delete-orphan",
         order_by="TaskActivity.created_at",
+    )
+    attachments: Mapped[list["Attachment"]] = relationship(
+        back_populates="task", cascade="all, delete-orphan"
     )
     # No cascade: an issue stays when its task is deleted.
     issues: Mapped[list["Issue"]] = relationship(back_populates="task")
