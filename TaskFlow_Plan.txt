@@ -35,14 +35,14 @@ Labels:  (M) mandatory, from the assignment
 ======================================================================
 2. ONE-TIME GIT SETUP
 ======================================================================
-[ ] Create develop:
+[x] Create develop:
       git switch main
       git pull
       git switch -c develop
       git push -u origin develop
-[ ] On GitHub, protect main and develop: require a Pull Request.
+[x] On GitHub, protect main and develop: require a Pull Request.
 [ ] Add a teammate as collaborator so they can review.
-[ ] After Phase 0, make the automatic checks required on both branches.
+[x] After Phase 0, make the automatic checks required on both branches.
 
 
 ======================================================================
@@ -275,12 +275,12 @@ Done when: the numbers match the task and issue lists.
 
 ----------------------------------------------------------------------
 PHASE 10 - DOCUMENTATION AND RELEASE
-Branch: docs/final-documentation
-[ ] (M) Update the README: features, rules, setup, API list, data model.
-[ ] (M) Update the Postman collection.
+Branches: feature/demo-data (demo data), docs/final-documentation (the rest)
+[x] (M) Update the README: features, rules, setup, API list, data model.
+[x] (M) Update the Postman collection.
 [x] (R) Add demo projects, tasks and issues.
-[ ] (M) Test the full app with Docker, as admin and as employee.
-[ ] (M) Check that no secrets or uploaded files are in Git.
+[x] (M) Test the full app with Docker, as admin and as employee.
+[x] (M) Check that no secrets or uploaded files are in Git.
 [ ] (M) Open the final PR: develop into main.
 Commits:
     docs: update README and API list
@@ -325,7 +325,7 @@ PR TEMPLATE
 ======================================================================
 5. GIT SKILLS TO DEMONSTRATE
 ======================================================================
-[ ] Create and switch branches (every phase)
+[x] Create and switch branches (every phase)
       git switch -c feature/example
       git switch develop
 
@@ -335,22 +335,28 @@ PR TEMPLATE
     Rebase alternative, only on a branch nobody else uses:
       git rebase origin/develop
 
-[x] Resolve a merge conflict (Phase 2)
-    Change the same README line on two branches and merge the first.
-    Then merge develop into the second, and:
-      - edit the file and remove the <<<<<<<, ======= and >>>>>>> markers
-      - git add README.md
-      - git commit
-    Explain in the PR which version you kept and why.
+    The next three were done on branch practice/git-exercises (PR #12).
 
-[x] Revert a commit safely (Phase 4, on branch practice/revert)
+[x] Resolve a merge conflict
+    Two branches changed the same sidebar text in Navigation.jsx: "Plan, track
+    and deliver" (fdca060) and "Projects, tasks and issues" (3836c37). Merging
+    them gave a conflict, solved in ad71616 by keeping the first text:
+      - edit the file and remove the <<<<<<<, ======= and >>>>>>> markers
+      - git add frontend/src/components/Navigation.jsx
+      - git commit
+
+[x] Revert a commit safely
+    Commit e6304c1 changed the projects page heading to "Projcts", a typo.
+    It was undone by f02300b:
       git log --oneline
-      git revert <commit-id>
+      git revert e6304c1
     Why: it undoes the change with a new commit and keeps the history.
 
-[x] Cherry-pick a commit (Phase 5)
-      git switch <target-branch>
-      git cherry-pick <commit-id>
+[x] Cherry-pick a commit
+    Commit 9c2753d on practice/small-changes set the browser tab title to
+    "TaskFlow". Only that commit was copied, as 229022d:
+      git switch practice/git-exercises
+      git cherry-pick 9c2753d
     Why: it copies one needed fix without merging the whole branch.
 
 [ ] Review a teammate's PR (from Phase 1)
@@ -360,11 +366,11 @@ PR TEMPLATE
 ======================================================================
 6. FINAL CHECKLIST
 ======================================================================
-[ ] All five modules work: notifications, Kanban, archive, attachments, issues
-[ ] All requested extras and fixes work
-[ ] All tests and PR checks pass
-[ ] Every feature came through its own branch and PR
+[x] All five modules work: notifications, Kanban, archive, attachments, issues
+[x] All requested extras and fixes work
+[x] All tests and PR checks pass
+[x] Every feature came through its own branch and PR
 [ ] At least one teammate's PR reviewed
 [ ] Conflict, revert and cherry-pick done, and can be explained
-[ ] No passwords, keys, .env or uploaded files in Git
+[x] No passwords, keys, .env or uploaded files in Git
 [ ] Each feature can be explained as: table > API route > page
