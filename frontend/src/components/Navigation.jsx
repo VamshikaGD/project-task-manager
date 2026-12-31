@@ -28,7 +28,7 @@ export default function Navigation({ activePage }) {
     <nav className="navigation" aria-label="Main navigation">
       {links.map(([page, href, label]) => <a key={page} href={href} className={activePage === page ? "active" : ""} aria-current={activePage === page ? "page" : undefined}>{label}</a>)}
     </nav>
-      <div className="profile-chip"><span className="avatar">TF</span><span><strong>TaskFlow</strong><small>Secure workspace</small></span></div>
+      <div className="profile-chip"><span className="avatar">TF</span><span><strong>TaskFlow</strong><small>Plan, track and deliver</small></span></div>
     </aside>
   );
 }
