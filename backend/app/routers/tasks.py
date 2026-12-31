@@ -57,10 +57,10 @@ def add_task(
     project_id: int,
     data: TaskCreate,
     db: Session = Depends(get_db),
-    _admin=Depends(require_admin),
+    admin: Employee = Depends(require_admin),
 ):
     try:
-        return create_task(db, project_id, data)
+        return create_task(db, project_id, data, admin)
     except NotFoundError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error))
     except ConflictError as error:
@@ -124,7 +124,7 @@ def edit_task(
                 raise HTTPException(status_code=403, detail="This task is not assigned to you")
             if set(data.model_dump(exclude_unset=True)) - {"status"}:
                 raise HTTPException(status_code=403, detail="Employees can only update task status")
-        return update_task(db, task_id, data)
+        return update_task(db, task_id, data, user)
     except NotFoundError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error))
     except ConflictError as error:
@@ -142,7 +142,7 @@ def move_one_task(
         task = get_task(db, task_id)
         if user.role != "admin" and task.assignee_id != user.id:
             raise HTTPException(status_code=403, detail="This task is not assigned to you")
-        return move_task(db, task_id, data)
+        return move_task(db, task_id, data, user)
     except NotFoundError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error))
     except ConflictError as error:
