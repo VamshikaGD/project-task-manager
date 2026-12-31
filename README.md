@@ -12,6 +12,7 @@ TaskFlow is a React and FastAPI project management app with role-aware admin and
 - Issues with severity, status, comments, @mentions and history.
 - File attachments on projects and tasks, with image previews.
 - Notifications for task and issue changes, with an unread count.
+- Announcements from admins to everyone or to chosen people.
 - Project archive and restore, with a separate Archived tab.
 - Employee task list and dashboard scoped to the signed in employee.
 - Day, week, and month deadline calendar; team workload indicators; task activity history.
@@ -200,6 +201,9 @@ decides this.
   the linked task are notified.
 - A user is notified when an issue is assigned to them or when a comment
   mentions them.
+- Admins can send an announcement of up to 300 characters from the
+  notifications page, to everyone or to chosen people. Everyone means all active
+  users except the sender. Opening an announcement only marks it as read.
 - Nobody is notified about their own action, and deactivated users get nothing.
 - The bell and the notifications page refresh every 30 seconds.
 - Opening a notification goes to its project or issue and marks it as read. Users can
@@ -254,6 +258,7 @@ address: `POST /projects/{id}/attachments?name=photo.png`.
 | GET | `/notifications[?before_id={id}]` | Signed in | List own notifications, 50 at a time |
 | GET | `/notifications/unread-count` | Signed in | Count own unread notifications |
 | POST | `/notifications/{id}/read`, `/notifications/read-all` | Signed in; own only | Mark one or all as read |
+| POST | `/notifications/announcements` | Admin | Send a message to everyone or to chosen people |
 | GET | `/dashboard` | Signed in | Role scoped dashboard statistics |
 
 Access cookies last 15 minutes. Refresh sessions last 8 hours unless Remember
