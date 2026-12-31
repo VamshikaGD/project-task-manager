@@ -974,3 +974,52 @@ def test_archived_files_and_deleting_stored_files(client: TestClient, storage_di
     assert client.get(f"/attachments/{one['id']}/download").status_code == 404
     assert client.delete(project_url).status_code == 204
     assert stored_files(storage_dir) == []
+
+
+def test_admin_announcements_reach_the_chosen_people(client: TestClient):
+    login(client, *ADMIN)
+    people = client.get("/employees").json()
+    active_others = [p for p in people if p["is_active"] and p["email"] != ADMIN[0]]
+    inactive_id, _ = add_outsider(client, "announce-inactive@test.local")
+    client.patch(f"/employees/{inactive_id}", json={"is_active": False})
+    for account in (ADMIN, EMPLOYEE, OTHER):
+        new_messages(client, account)
+
+    def send(**data):
+        return client.post("/notifications/announcements", json=data)
+
+    # Everyone means all active users except the sender.
+    login(client, *ADMIN)
+    sent = send(message="  <b>Office</b> closed  ", everyone=True)
+    assert (sent.status_code, sent.json()) == (201, {"sent": len(active_others)})
+    text = "Announcement from Admin User: <b>Office</b> closed"
+    assert new_messages(client, ADMIN) == []
+    assert new_messages(client, EMPLOYEE) == [text]
+    assert client.get("/notifications").json()[0]["link"] == "#/notifications"
+    assert new_messages(client, OTHER) == [text]
+
+    # Specific people: the sender, deactivated and unknown people and duplicates are skipped.
+    login(client, *ADMIN)
+    assert send(message="Hi", user_ids=[2, 2, 1, inactive_id, 99999]).json() == {"sent": 1}
+    assert new_messages(client, EMPLOYEE) == ["Announcement from Admin User: Hi"]
+    assert new_messages(client, OTHER) == []
+
+    login(client, *ADMIN)
+    assert send(message="x" * 300, user_ids=[2]).status_code == 201
+    for data in (
+        {"message": "   ", "everyone": True},
+        {"message": "x" * 301, "everyone": True},
+        {"message": "Hi"},
+        {"message": "Hi", "user_ids": []},
+        {"message": "Hi", "user_ids": [1, inactive_id]},
+        {"everyone": True},
+    ):
+        assert send(**data).status_code == 422
+    assert send(message="Hi").json()["detail"] == "Select at least one active person other than yourself"
+
+    # Only admins can send.
+    assert new_messages(client, EMPLOYEE) == ["Announcement from Admin User: " + "x" * 300]
+    assert send(message="Hi", everyone=True).status_code == 403
+    client.cookies.clear()
+    assert send(message="Hi", everyone=True).status_code == 401
+    assert new_messages(client, OTHER) == []
