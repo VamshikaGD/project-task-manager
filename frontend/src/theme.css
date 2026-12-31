@@ -1,0 +1,79 @@
+/* All main colours live here. Every other CSS file uses these names. */
+:root {
+  color-scheme: light;
+  --bg: #eaf6ff;
+  --surface: #ffffff;
+  --surface-soft: #f0f4f9;
+  --border: #dfe6ee;
+  --text: #20232e;
+  --text-soft: #4d4e59;
+  --text-muted: #5b6275;
+  --primary: #5b5be9;
+  --primary-hover: #4949d3;
+  --primary-soft: #eeedff;
+  --primary-text: #4a45c4;
+  --on-primary: #ffffff;
+  --success-bg: #e4f6ec;
+  --success-text: #25704d;
+  --success-dot: #55b88a;
+  --warning-bg: #fff3d6;
+  --warning-text: #7d5a0c;
+  --warning-dot: #e8b446;
+  --review-bg: #e3f0ff;
+  --review-text: #1d5a9c;
+  --review-dot: #4a9be8;
+  --danger-bg: #ffeeee;
+  --danger-text: #b02a2a;
+  --danger-border: #fecaca;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #12141c;
+  --surface: #1c1f2b;
+  --surface-soft: #282c3b;
+  --border: #363b4d;
+  --text: #eceef5;
+  --text-soft: #c5c9d8;
+  --text-muted: #a0a6b8;
+  --primary-soft: #2d2b55;
+  --primary-text: #b3b0ff;
+  --success-bg: #173a2a;
+  --success-text: #8be0b4;
+  --warning-bg: #40330f;
+  --warning-text: #f2cb74;
+  --review-bg: #16324f;
+  --review-text: #8ec6ff;
+  --danger-bg: #46201f;
+  --danger-text: #ffa3a3;
+  --danger-border: #6b3030;
+}
+
+/* Keep the text of quiet buttons readable on hover. */
+.button-quiet:hover:not(:disabled),
+.secondary-button:hover:not(:disabled),
+.calendar-arrow:hover:not(:disabled),
+.modal-close:hover:not(:disabled),
+.view-switch button:hover:not(:disabled),
+.task-actions button:hover:not(:disabled),
+.calendar-task:hover:not(:disabled) {
+  background: var(--border);
+  color: var(--text);
+}
+
+.theme-toggle {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  padding: 0;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-soft);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.theme-toggle:hover:not(:disabled) {
+  background: var(--surface-soft);
+}

@@ -44,11 +44,18 @@ class ProjectRead(BaseModel):
     name: str
     description: str | None
     created_at: datetime
+    archived_at: datetime | None
+    archived_by_name: str | None
 
-    @field_validator("created_at")
+    @field_validator("created_at", "archived_at")
     @classmethod
-    def make_created_at_utc(cls, value: datetime) -> datetime:
-        return value.replace(tzinfo=timezone.utc)
+    def make_timestamps_utc(cls, value: datetime | None) -> datetime | None:
+        return value.replace(tzinfo=timezone.utc) if value else None
+
+
+class ProjectListItem(ProjectRead):
+    total_tasks: int
+    completed_tasks: int
 
 
 class ProjectDetail(ProjectRead):

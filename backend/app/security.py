@@ -125,6 +125,14 @@ def revoke_session(db: Session, session_id: str | None) -> None:
         db.commit()
 
 
+def revoke_other_sessions(db: Session, user_id: int, current_session_id: str) -> None:
+    db.query(AuthSession).filter(
+        AuthSession.user_id == user_id,
+        AuthSession.id != current_session_id,
+        AuthSession.revoked_at.is_(None),
+    ).update({"revoked_at": datetime.now(timezone.utc)})
+
+
 def get_current_user(request: Request, db: Session = Depends(get_db)) -> Employee:
     token = request.cookies.get("taskflow_access")
     if not token:

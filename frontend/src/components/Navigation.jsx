@@ -1,19 +1,23 @@
+import { useAuth } from "../context/AuthContext";
+import Icon from "./Icon";
+
 export default function Navigation({ activePage }) {
-  const isEmployee = activePage.startsWith("employee-");
+  const { user } = useAuth();
+  const isEmployee = user.role === "employee";
   const links = isEmployee
     ? [
-        ["employee-dashboard", "#/employee/dashboard", "Dashboard"],
-        ["employee-tasks", "#/employee/tasks", "My tasks"],
-        ["projects", "#/", "My projects"],
-        ["calendar", "#/calendar", "Calendar"],
+        ["employee-dashboard", "#/employee/dashboard", "Dashboard", "dashboard"],
+        ["employee-tasks", "#/employee/tasks", "My tasks", "tasks"],
+        ["projects", "#/", "My projects", "projects"],
+        ["calendar", "#/calendar", "Calendar", "calendar"],
       ]
     : [
-        ["dashboard", "#/dashboard", "Dashboard"],
-        ["projects", "#/", "Projects"],
-        ["employees", "#/employees", "Employees"],
-        ["create-employee", "#/admin/create-employee", "Create employee"],
-        ["create-admin", "#/admin/create-admin", "Create admin"],
-        ["calendar", "#/calendar", "Calendar"],
+        ["dashboard", "#/dashboard", "Dashboard", "dashboard"],
+        ["projects", "#/", "Projects", "projects"],
+        ["employees", "#/employees", "Employees", "employees"],
+        ["create-employee", "#/admin/create-employee", "Create employee", "addPerson"],
+        ["create-admin", "#/admin/create-admin", "Create admin", "admin"],
+        ["calendar", "#/calendar", "Calendar", "calendar"],
       ];
   return (
     <aside className="sidebar">
@@ -23,10 +27,9 @@ export default function Navigation({ activePage }) {
       </a>
       <p className="nav-label">WORKSPACE</p>
     <nav className="navigation" aria-label="Main navigation">
-      {links.map(([page, href, label]) => <a key={page} href={href} className={activePage === page ? "active" : ""} aria-current={activePage === page ? "page" : undefined}>{label}</a>)}
+      {links.map(([page, href, label, icon]) => <a key={page} href={href} className={activePage === page ? "active" : ""} aria-current={activePage === page ? "page" : undefined}><Icon name={icon} />{label}</a>)}
     </nav>
-      <div className="sidebar-foot"><span className="online-dot" /> All systems operational</div>
-      <div className="profile-chip"><span className="avatar">TF</span><span><strong>TaskFlow</strong><small>Secure workspace</small></span></div>
+      <div className="profile-chip"><span className="avatar">TF</span><span><strong>TaskFlow</strong><small>Plan, track and deliver</small></span></div>
     </aside>
   );
 }

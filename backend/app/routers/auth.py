@@ -3,8 +3,6 @@ import hashlib
 import hmac
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from fastapi import UploadFile
-from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -12,6 +10,7 @@ from app.models import AuthSession, Employee
 from app.schemas.auth import (
     LoginRequest,
     LoginResponse,
+    PasswordChange,
     ProfileUpdate,
     SwitchUserRequest,
     UserRead,
@@ -22,7 +21,9 @@ from app.security import (
     create_session,
     decode_token,
     get_current_user,
+    hash_password,
     issue_cookies,
+    revoke_other_sessions,
     revoke_session,
     verify_password,
     _token,
@@ -30,7 +31,6 @@ from app.security import (
 
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
-UPLOAD_DIR = Path(__file__).resolve().parents[2] / "uploads"
 
 
 def _authenticate(db: Session, email: str, password: str) -> Employee:
@@ -141,25 +141,20 @@ def update_my_profile(
     db.commit()
     db.refresh(user)
     return user
-@router.post("/profile-picture", response_model=UserRead)
-async def upload_profile_picture(
-    file: UploadFile,
+
+
+@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(
+    data: PasswordChange,
+    request: Request,
     db: Session = Depends(get_db),
     user: Employee = Depends(get_current_user),
 ):
-    allowed = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
-    extension = allowed.get(file.content_type or "")
-    if not extension:
-        raise HTTPException(status_code=422, detail="Upload a PNG, JPEG, or WebP image")
-    contents = await file.read(2 * 1024 * 1024 + 1)
-    if len(contents) > 2 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="Profile image must be 2 MB or smaller")
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    filename = f"profile-{user.id}{extension}"
-    (UPLOAD_DIR / filename).write_bytes(contents)
-    user.profile_picture = f"/uploads/{filename}"
+    # 400, not 401: the session is valid, only the typed password is wrong.
+    if not verify_password(data.current_password, user.password_hash):
+        raise HTTPException(status_code=400, detail="Current password is incorrect")
+    if data.new_password == data.current_password:
+        raise HTTPException(status_code=400, detail="New password must be different")
+    user.password_hash = hash_password(data.new_password)
+    revoke_other_sessions(db, user.id, request.state.session_id)
     db.commit()
-    db.refresh(user)
-    return user
-
-

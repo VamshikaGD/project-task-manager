@@ -1,16 +1,17 @@
 import { useState } from "react";
 
-import { API_URL, updateProfile, uploadProfilePicture } from "../api/client";
+import { updateProfile } from "../api/client";
+import ChangePasswordForm from "../components/ChangePasswordForm";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 
 export default function UserProfilePage() {
   const { user, setUser } = useAuth();
+  const showToast = useToast();
   const [name, setName] = useState(user.name);
   const [department, setDepartment] = useState(user.department || "");
   const [designation, setDesignation] = useState(user.designation || "");
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
   const initials = user.name
     .split(/\s+/)
     .map((part) => part[0])
@@ -21,34 +22,16 @@ export default function UserProfilePage() {
   async function saveProfile(event) {
     event.preventDefault();
     setBusy(true);
-    setError("");
-    setNotice("");
     try {
       const updated = await updateProfile({
         name,
         department: department || null,
-        designation: designation || null,
+        designation,
       });
       setUser(updated);
-      setNotice("Profile updated.");
+      showToast("Profile updated");
     } catch (requestError) {
-      setError(requestError.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function upload(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    setBusy(true);
-    setError("");
-    try {
-      const updated = await uploadProfilePicture(file);
-      setUser(updated);
-      setNotice("Profile picture updated.");
-    } catch (requestError) {
-      setError(requestError.message);
+      showToast(requestError.message, "error");
     } finally {
       setBusy(false);
     }
@@ -63,33 +46,16 @@ export default function UserProfilePage() {
           <p>Manage the information attached to your account.</p>
         </div>
       </header>
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
-      {notice && <p className="success-banner">{notice}</p>}
       <div className="profile-layout">
         <section className="profile-card">
-          <div className="profile-picture-large">
-            {user.profile_picture ? (
-              <img src={`${API_URL}${user.profile_picture}`} alt="Profile" />
-            ) : (
-              initials
-            )}
-          </div>
-          <label className="upload-picture">
-            Upload picture
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={upload}
-              disabled={busy}
-            />
-          </label>
+          <div className="profile-initials">{initials}</div>
           <h2>{user.name}</h2>
-          <p>{user.email}</p>
-          <span className={`role-pill role-${user.role}`}>{user.role}</span>
+          <p>{user.designation}</p>
+          <dl>
+            <div><dt>Email</dt><dd>{user.email}</dd></div>
+            <div><dt>Department</dt><dd>{user.department || "Not set"}</dd></div>
+            <div><dt>Role</dt><dd><span className={`role-pill role-${user.role}`}>{user.role === "admin" ? "Administrator" : "Employee"}</span></dd></div>
+          </dl>
         </section>
         <section className="profile-edit-card">
           <form className="profile-form" onSubmit={saveProfile}>
@@ -106,37 +72,28 @@ export default function UserProfilePage() {
                 maxLength="100"
               />
             </label>
-            <label>
-              Email address
-              <input value={user.email} disabled />
-            </label>
             <div className="profile-form-row">
               <label>
-                Department
+                Designation
+                <input
+                  value={designation}
+                  onChange={(event) => setDesignation(event.target.value)}
+                  required
+                  maxLength="100"
+                />
+              </label>
+              <label>
+                Department (optional)
                 <input
                   value={department}
                   onChange={(event) => setDepartment(event.target.value)}
                   maxLength="100"
                 />
               </label>
-              <label>
-                Designation
-                <input
-                  value={designation}
-                  onChange={(event) => setDesignation(event.target.value)}
-                  maxLength="100"
-                />
-              </label>
             </div>
-            <label>
-              Role
-              <input
-                value={user.role === "admin" ? "Administrator" : "Employee"}
-                disabled
-              />
-            </label>
             <button disabled={busy}>Save profile</button>
           </form>
+          <ChangePasswordForm />
         </section>
       </div>
     </main>

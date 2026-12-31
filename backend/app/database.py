@@ -37,6 +37,17 @@ class Base(DeclarativeBase):
     pass
 
 
+def allow_review_status(connection) -> None:
+    """Replace the old status rule in PostgreSQL. No task rows are changed."""
+    for rule in inspect(connection).get_check_constraints("tasks"):
+        if "In Progress" in rule["sqltext"] and "Review" not in rule["sqltext"]:
+            connection.execute(text(f'ALTER TABLE tasks DROP CONSTRAINT "{rule["name"]}"'))
+            connection.execute(text(
+                "ALTER TABLE tasks ADD CONSTRAINT ck_tasks_status "
+                "CHECK (status IN ('Todo', 'In Progress', 'Review', 'Completed'))"
+            ))
+
+
 def upgrade_schema() -> None:
     """Additive schema updates for existing SQLite and PostgreSQL databases."""
     with engine.begin() as connection:
@@ -44,6 +55,25 @@ def upgrade_schema() -> None:
         employee_columns = {column["name"] for column in inspect(connection).get_columns("employees")}
         if "due_date" not in task_columns:
             connection.execute(text("ALTER TABLE tasks ADD COLUMN due_date DATE"))
+        project_columns = {column["name"] for column in inspect(connection).get_columns("projects")}
+        if "archived_at" not in project_columns:
+            connection.execute(text("ALTER TABLE projects ADD COLUMN archived_at TIMESTAMP WITH TIME ZONE"))
+        if "archived_by" not in project_columns:
+            connection.execute(text("ALTER TABLE projects ADD COLUMN archived_by INTEGER REFERENCES employees(id)"))
+        if "position" not in task_columns:
+            connection.execute(text("ALTER TABLE tasks ADD COLUMN position INTEGER NOT NULL DEFAULT 0"))
+            # Keep the order the board had before: newest first in each column.
+            connection.execute(text("""
+                UPDATE tasks SET position = (
+                    SELECT COUNT(*) FROM tasks AS other
+                    WHERE other.project_id = tasks.project_id
+                      AND other.status = tasks.status
+                      AND (other.created_at > tasks.created_at
+                           OR (other.created_at = tasks.created_at AND other.id > tasks.id))
+                )
+            """))
+        if connection.dialect.name == "postgresql":
+            allow_review_status(connection)
         additions = {
             "password_hash": "VARCHAR(255)",
             "role": "VARCHAR(20) NOT NULL DEFAULT 'employee'",

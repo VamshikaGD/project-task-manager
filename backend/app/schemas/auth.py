@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 
 class LoginRequest(BaseModel):
@@ -31,22 +31,26 @@ class UserRead(BaseModel):
     is_active: bool
     department: str | None = None
     designation: str | None = None
-    profile_picture: str | None = None
     created_at: datetime
 
 
 class ProfileUpdate(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
+    name: str = Field(max_length=100)
     department: str | None = Field(default=None, max_length=100)
-    designation: str | None = Field(default=None, max_length=100)
+    designation: str = Field(max_length=100)
 
-    @field_validator("name")
+    @field_validator("name", "designation")
     @classmethod
-    def trim_name(cls, value: str) -> str:
+    def trim_required_text(cls, value: str, info: ValidationInfo) -> str:
         value = value.strip()
         if not value:
-            raise ValueError("Name cannot be blank")
+            raise ValueError(f"{info.field_name.capitalize()} cannot be blank")
         return value
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=8, max_length=200)
 
 
 class LoginResponse(BaseModel):

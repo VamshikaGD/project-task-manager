@@ -22,6 +22,7 @@ class Employee(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     department: Mapped[str | None] = mapped_column(String(100), nullable=True)
     designation: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # No longer used. Kept so existing data is not lost.
     profile_picture: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

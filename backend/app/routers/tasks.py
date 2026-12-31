@@ -5,8 +5,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.schemas.task import TaskActivityRead, TaskCreate, TaskRead, TaskUpdate
-from app.services import NotFoundError
+from app.schemas.task import TaskActivityRead, TaskCreate, TaskMove, TaskPriority, TaskRead, TaskStatus, TaskUpdate
+from app.services import ConflictError, InvalidDataError, NotFoundError
 from app.services.task_service import (
     create_task,
     delete_task,
@@ -14,6 +14,7 @@ from app.services.task_service import (
     list_calendar_tasks,
     list_tasks,
     list_task_activity,
+    move_task,
     update_task,
 )
 from app.models import Employee
@@ -56,21 +57,24 @@ def add_task(
     project_id: int,
     data: TaskCreate,
     db: Session = Depends(get_db),
-    _admin=Depends(require_admin),
+    admin: Employee = Depends(require_admin),
 ):
     try:
-        return create_task(db, project_id, data)
+        return create_task(db, project_id, data, admin)
     except NotFoundError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error))
+    except ConflictError as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error))
+    except InvalidDataError as error:
+        raise HTTPException(status_code=422, detail=str(error))
 
 
 @router.get("/projects/{project_id}/tasks", response_model=list[TaskRead])
 def get_project_tasks(
     project_id: int,
-    task_status: Literal["Todo", "In Progress", "Completed"] | None = Query(
-        None, alias="status"
-    ),
+    task_status: TaskStatus | None = Query(None, alias="status"),
     assignee_id: int | None = None,
+    priority: TaskPriority | None = None,
     search: str | None = None,
     sort_by: Literal["created_at", "priority", "due_date"] = "created_at",
     sort_order: Literal["asc", "desc"] = "desc",
@@ -91,6 +95,7 @@ def get_project_tasks(
             search,
             sort_by,
             sort_order,
+            priority,
         )
     except NotFoundError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error))
@@ -121,14 +126,38 @@ def edit_task(
                 raise HTTPException(status_code=403, detail="This task is not assigned to you")
             if set(data.model_dump(exclude_unset=True)) - {"status"}:
                 raise HTTPException(status_code=403, detail="Employees can only update task status")
-        return update_task(db, task_id, data)
+        return update_task(db, task_id, data, user)
     except NotFoundError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error))
+    except ConflictError as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error))
+    except InvalidDataError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+
+
+@router.post("/tasks/{task_id}/move", response_model=TaskRead)
+def move_one_task(
+    task_id: int,
+    data: TaskMove,
+    db: Session = Depends(get_db),
+    user: Employee = Depends(get_current_user),
+):
+    try:
+        task = get_task(db, task_id)
+        if user.role != "admin" and task.assignee_id != user.id:
+            raise HTTPException(status_code=403, detail="This task is not assigned to you")
+        return move_task(db, task_id, data, user)
+    except NotFoundError as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error))
+    except ConflictError as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error))
 
 
 @router.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
-def remove_task(task_id: int, db: Session = Depends(get_db), _admin=Depends(require_admin)):
+def remove_task(task_id: int, db: Session = Depends(get_db), admin: Employee = Depends(require_admin)):
     try:
-        delete_task(db, task_id)
+        delete_task(db, task_id, admin)
     except NotFoundError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error))
+    except ConflictError as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error))
