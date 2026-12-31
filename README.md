@@ -9,6 +9,7 @@ TaskFlow is a React and FastAPI project management app with role-aware admin and
 - Project and task management, assignment, task status changes, filtering, and progress on project cards.
 - Four column Kanban board with drag and drop. Status and card order are saved.
 - Overdue and due soon labels on tasks.
+- Notifications for task assignments and status changes, with an unread count.
 - Project archive and restore, with a separate Archived tab.
 - Employee task list and dashboard scoped to the signed in employee.
 - Day, week, and month deadline calendar; team workload indicators; task activity history.
@@ -141,6 +142,16 @@ Existing PostgreSQL databases are updated at startup without changing any task
 status. An older local SQLite database cannot save the Review status: stop the
 backend, delete `backend/task_management.db`, and run `python -m app.seed`.
 
+## Notifications
+
+- An employee is notified when a task is assigned or reassigned to them.
+- Admins and the assignee are notified when a task's status changes, whether
+  the task was edited or its card was moved.
+- Nobody is notified about their own action, and deactivated users get nothing.
+- The bell and the notifications page refresh every 30 seconds.
+- Opening a notification goes to its project and marks it as read. Users can
+  only see and change their own notifications.
+
 ## Archived projects
 
 Only admins can archive or restore a project. Archiving deletes nothing:
@@ -172,6 +183,9 @@ Only admins can archive or restore a project. Archiving deletes nothing:
 | POST | `/tasks/{id}/move` | Admin; employee moves own | Move a card to a column and place |
 | GET | `/tasks/{id}/activity` | Admin or assigned employee | Task history |
 | GET | `/tasks/calendar?from=YYYY-MM-DD&to=YYYY-MM-DD` | Signed in | Admin sees all; employee sees own |
+| GET | `/notifications[?before_id={id}]` | Signed in | List own notifications, 50 at a time |
+| GET | `/notifications/unread-count` | Signed in | Count own unread notifications |
+| POST | `/notifications/{id}/read`, `/notifications/read-all` | Signed in; own only | Mark one or all as read |
 | GET | `/dashboard` | Signed in | Role scoped dashboard statistics |
 
 Access cookies last 15 minutes. Refresh sessions last 8 hours unless Remember
@@ -237,6 +251,15 @@ erDiagram
         TEXT action
         TEXT details
     }
+    NOTIFICATIONS {
+        INTEGER id PK
+        INTEGER user_id FK
+        TEXT message
+        TEXT link
+        DATETIME read_at
+        DATETIME created_at
+    }
+    EMPLOYEES ||--o{ NOTIFICATIONS : receives
     EMPLOYEES ||--o{ AUTH_SESSIONS : owns
     EMPLOYEES ||--o{ TASKS : assigned
     EMPLOYEES |o--o{ PROJECTS : archived

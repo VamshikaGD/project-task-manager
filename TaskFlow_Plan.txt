@@ -162,14 +162,14 @@ cannot move another person's task.
 ----------------------------------------------------------------------
 PHASE 6 - NOTIFICATIONS
 Branch: feature/notifications
-[ ] (M) Create the notifications table: user, message, link, read time, created time.
-[ ] (M) One shared notify() function used by every feature.
-[ ] (M) Notify an employee when a task is assigned or reassigned to them.
-[ ] (M) Notify admins and the assignee when a task's status changes.
-[ ] (M) Bell with unread count.
-[ ] (M) Notification history page.
-[ ] (M) Mark one or all as read.
-[ ] (M) Users can only see and change their own notifications.
+[x] (M) Create the notifications table: user, message, link, read time, created time.
+[x] (M) One shared notify() function used by every feature.
+[x] (M) Notify an employee when a task is assigned or reassigned to them.
+[x] (M) Notify admins and the assignee when a task's status changes.
+[x] (M) Bell with unread count.
+[x] (M) Notification history page.
+[x] (M) Mark one or all as read.
+[x] (M) Users can only see and change their own notifications.
 Commits:
     feat: add notifications table and service
     feat: notify users about task changes
