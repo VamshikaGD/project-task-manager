@@ -275,12 +275,12 @@ Done when: the numbers match the task and issue lists.
 
 ----------------------------------------------------------------------
 PHASE 10 - DOCUMENTATION AND RELEASE
-Branch: docs/final-documentation
-[ ] (M) Update the README: features, rules, setup, API list, data model.
-[ ] (M) Update the Postman collection.
+Branches: feature/demo-data (demo data), docs/final-documentation (the rest)
+[x] (M) Update the README: features, rules, setup, API list, data model.
+[x] (M) Update the Postman collection.
 [x] (R) Add demo projects, tasks and issues.
-[ ] (M) Test the full app with Docker, as admin and as employee.
-[ ] (M) Check that no secrets or uploaded files are in Git.
+[x] (M) Test the full app with Docker, as admin and as employee.
+[x] (M) Check that no secrets or uploaded files are in Git.
 [ ] (M) Open the final PR: develop into main.
 Commits:
     docs: update README and API list
@@ -366,11 +366,11 @@ PR TEMPLATE
 ======================================================================
 6. FINAL CHECKLIST
 ======================================================================
-[ ] All five modules work: notifications, Kanban, archive, attachments, issues
-[ ] All requested extras and fixes work
-[ ] All tests and PR checks pass
-[ ] Every feature came through its own branch and PR
+[x] All five modules work: notifications, Kanban, archive, attachments, issues
+[x] All requested extras and fixes work
+[x] All tests and PR checks pass
+[x] Every feature came through its own branch and PR
 [ ] At least one teammate's PR reviewed
 [ ] Conflict, revert and cherry-pick done, and can be explained
-[ ] No passwords, keys, .env or uploaded files in Git
+[x] No passwords, keys, .env or uploaded files in Git
 [ ] Each feature can be explained as: table > API route > page
