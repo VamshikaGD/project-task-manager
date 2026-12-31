@@ -1,3 +1,3 @@
-from app.services.errors import ConflictError, NotFoundError
+from app.services.errors import ConflictError, InvalidDataError, NotFoundError
 
-__all__ = ["ConflictError", "NotFoundError"]
+__all__ = ["ConflictError", "InvalidDataError", "NotFoundError"]

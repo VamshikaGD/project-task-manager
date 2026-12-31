@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.schemas.task import TaskActivityRead, TaskCreate, TaskMove, TaskPriority, TaskRead, TaskStatus, TaskUpdate
-from app.services import ConflictError, NotFoundError
+from app.services import ConflictError, InvalidDataError, NotFoundError
 from app.services.task_service import (
     create_task,
     delete_task,
@@ -65,6 +65,8 @@ def add_task(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error))
     except ConflictError as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error))
+    except InvalidDataError as error:
+        raise HTTPException(status_code=422, detail=str(error))
 
 
 @router.get("/projects/{project_id}/tasks", response_model=list[TaskRead])
@@ -129,6 +131,8 @@ def edit_task(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error))
     except ConflictError as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error))
+    except InvalidDataError as error:
+        raise HTTPException(status_code=422, detail=str(error))
 
 
 @router.post("/tasks/{task_id}/move", response_model=TaskRead)
@@ -150,9 +154,9 @@ def move_one_task(
 
 
 @router.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
-def remove_task(task_id: int, db: Session = Depends(get_db), _admin=Depends(require_admin)):
+def remove_task(task_id: int, db: Session = Depends(get_db), admin: Employee = Depends(require_admin)):
     try:
-        delete_task(db, task_id)
+        delete_task(db, task_id, admin)
     except NotFoundError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error))
     except ConflictError as error:

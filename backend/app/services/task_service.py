@@ -3,9 +3,11 @@ from datetime import date
 from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session, joinedload
 
+from app.database import utc_now
 from app.models import Employee, Project, Task, TaskActivity
 from app.schemas.task import TaskCreate, TaskMove, TaskUpdate
-from app.services.errors import ConflictError, NotFoundError
+from app.services.errors import ConflictError, InvalidDataError, NotFoundError
+from app.services.issue_service import unlink_task
 from app.services.notification_service import get_admins, notify
 from app.services.project_service import ensure_not_archived
 
@@ -29,6 +31,13 @@ def _get_task(db: Session, task_id: int) -> Task:
     if task is None:
         raise NotFoundError(f"Task {task_id} was not found")
     return task
+
+
+def _check_due_date(due_date: date | None) -> None:
+    """Call this only when a due date is set or changed, so overdue tasks stay editable."""
+    today = utc_now().date()
+    if due_date is not None and due_date < today:
+        raise InvalidDataError(f"The due date cannot be before today ({today} UTC)")
 
 
 def _next_position(db: Session, project_id: int, status: str) -> int:
@@ -57,6 +66,7 @@ def _notify_status_changed(
 def create_task(db: Session, project_id: int, data: TaskCreate, actor: Employee) -> Task:
     project = _get_project(db, project_id)
     ensure_not_archived(project)
+    _check_due_date(data.due_date)
     assignee = _get_employee(db, data.assignee_id) if data.assignee_id is not None else None
 
     task = Task(
@@ -85,6 +95,8 @@ def update_task(db: Session, task_id: int, data: TaskUpdate, actor: Employee) ->
     task = _get_task(db, task_id)
     ensure_not_archived(task.project)
     values = data.model_dump(exclude_unset=True)
+    if values.get("due_date") != task.due_date:
+        _check_due_date(values.get("due_date"))
     previous_status, previous_assignee_id = task.status, task.assignee_id
     assignee_id = values.get("assignee_id", task.assignee_id)
     assignee = _get_employee(db, assignee_id) if assignee_id is not None else None
@@ -185,9 +197,10 @@ def list_calendar_tasks(db: Session, from_date: date, to_date: date) -> list[Tas
     )
 
 
-def delete_task(db: Session, task_id: int) -> None:
+def delete_task(db: Session, task_id: int, actor: Employee) -> None:
     task = _get_task(db, task_id)
     ensure_not_archived(task.project)
+    unlink_task(db, task, actor)
     db.delete(task)
     db.commit()
 

@@ -157,6 +157,35 @@ export function getDashboard() {
   return request("/dashboard");
 }
 
+// Only the id and name of each project member.
+export function getProjectMembers(projectId) {
+  return request(`/projects/${projectId}/members`);
+}
+
+export function getProjectIssues(projectId) {
+  return request(`/projects/${projectId}/issues`);
+}
+
+export function createIssue(projectId, data) {
+  return request(`/projects/${projectId}/issues`, { method: "POST", body: JSON.stringify(data) });
+}
+
+export function getIssue(issueId) {
+  return request(`/issues/${issueId}`);
+}
+
+export function updateIssue(issueId, data) {
+  return request(`/issues/${issueId}`, { method: "PATCH", body: JSON.stringify(data) });
+}
+
+export function reopenIssue(issueId) {
+  return request(`/issues/${issueId}/reopen`, { method: "POST" });
+}
+
+export function addIssueComment(issueId, body) {
+  return request(`/issues/${issueId}/comments`, { method: "POST", body: JSON.stringify({ body }) });
+}
+
 // Without beforeId this is the newest page. With it, the page before that one.
 export function getNotifications(beforeId) {
   return request(`/notifications${beforeId ? `?before_id=${beforeId}` : ""}`);

@@ -22,6 +22,9 @@ Labels:  (M) mandatory, from the assignment
 - Nobody is notified about their own action.
 - "Due soon" = due within 3 days and not completed.
   "Overdue" = due date has passed and not completed.
+- A due date cannot be before today. Checked only when it is set or changed,
+  so overdue tasks can still be edited, moved and completed. The date picker
+  uses the user's local date and the backend uses the UTC date.
 - Permissions are always checked in the backend, not only in the UI.
 
 
@@ -182,20 +185,23 @@ Note: issue and mention notifications are added in Phase 7.
 ----------------------------------------------------------------------
 PHASE 7 - ISSUE MANAGEMENT
 Branch: feature/issue-management
-[ ] (M) Create tables for issues, issue comments and issue activity.
-[ ] (M) Fields: title, description, reporter, assignee, severity, status,
+[x] (M) Create tables for issues, issue comments and issue activity.
+[x] (M) Fields: title, description, reporter, assignee, severity, status,
         created and updated time, optional linked task.
-[ ] (M) Severity: Critical, High, Medium, Low.
-[ ] (M) Status: Open, In Progress, Resolved, Closed.
-[ ] (M) Reopen button for resolved and closed issues (reporter, assignee, admin).
-[ ] (M) Project members can raise issues. The linked task must belong to
+[x] (M) Severity: Critical, High, Medium, Low.
+[x] (M) Status: Open, In Progress, Resolved, Closed.
+[x] (M) Reopen button for resolved and closed issues (reporter, assignee, admin).
+[x] (M) Project members can raise issues. The linked task must belong to
         the same project.
-[ ] (M) Issues tab in the project and an issue detail page.
-[ ] (M) Comments with @mentions of project members.
-[ ] (M) Activity history for every change.
-[ ] (M) Notify project members when an issue is raised, the assignee when
-        it is assigned, and a user when they are mentioned.
+[x] (M) Issues tab in the project and an issue detail page.
+[x] (M) Comments with @mentions of project members.
+[x] (M) Activity history for every change.
+[x] (M) When an issue is raised, notify only the admins, its assignee and the
+        assignee of the linked task. Notify the assignee when it is assigned,
+        and a user when they are mentioned.
+[x] (R) Do not allow a task due date before today (see section 1).
 Commits:
+    feat: do not allow due dates before today
     feat: add issue tables
     feat: add issue endpoints and permissions
     feat: add issue comments, mentions and history

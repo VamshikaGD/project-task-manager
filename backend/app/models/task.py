@@ -8,6 +8,7 @@ from app.database import Base, utc_now
 
 if TYPE_CHECKING:
     from app.models.employee import Employee
+    from app.models.issue import Issue
     from app.models.project import Project
 
 
@@ -51,6 +52,8 @@ class Task(Base):
         cascade="all, delete-orphan",
         order_by="TaskActivity.created_at",
     )
+    # No cascade: an issue stays when its task is deleted.
+    issues: Mapped[list["Issue"]] = relationship(back_populates="task")
 
     @property
     def assignee_name(self) -> str | None:

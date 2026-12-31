@@ -1,4 +1,5 @@
 from collections.abc import Generator
+from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -6,9 +7,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.database import Base, get_db
+from app.database import Base, get_db, utc_now
 from app.main import app
-from app.models import Employee, Project, Task
+from app.models import Employee, IssueActivity, IssueComment, Project, Task
 from app.schemas.employee import EmployeeCreate
 from app.security import hash_password
 from app.services.employee_service import seed_employees
@@ -546,3 +547,230 @@ def test_notifications_are_private(client: TestClient):
 
     older = client.get(f"/notifications?before_id={item['id']}").json()
     assert all(row["id"] < item["id"] for row in older)
+
+
+def test_due_date_cannot_be_set_before_today(client: TestClient, database):
+    project_id, ids = make_board(client, "Due dates", ("Late", 2))
+    tasks_url, task_url = f"/projects/{project_id}/tasks", f"/tasks/{ids['Late']}"
+    today = utc_now().date()
+    yesterday = str(today - timedelta(days=1))
+
+    refused = client.post(tasks_url, json={"title": "Past", "due_date": yesterday})
+    assert refused.status_code == 422
+    assert "cannot be before today" in refused.json()["detail"]
+    assert client.post(tasks_url, json={"title": "Today", "due_date": str(today)}).status_code == 201
+    assert client.patch(task_url, json={"due_date": yesterday}).status_code == 422
+    assert client.patch(task_url, json={"due_date": str(today)}).status_code == 200
+
+    # Make the task overdue. It can still be edited, moved and completed.
+    db = database()
+    db.query(Task).filter(Task.id == ids["Late"]).update({"due_date": today - timedelta(days=1)})
+    db.commit()
+    db.close()
+    assert client.patch(task_url, json={"title": "Renamed", "due_date": yesterday}).status_code == 200
+    assert client.patch(task_url, json={"due_date": str(today - timedelta(days=2))}).status_code == 422
+    login(client, *EMPLOYEE)
+    assert client.post(f"{task_url}/move", json={"status": "Review"}).status_code == 200
+    assert client.patch(task_url, json={"status": "Completed"}).status_code == 200
+    login(client, *ADMIN)
+    assert client.patch(task_url, json={"due_date": None}).status_code == 200
+
+
+def raise_issue(client: TestClient, project_id: int, account: tuple[str, str], **fields) -> dict:
+    login(client, *account)
+    created = client.post(f"/projects/{project_id}/issues", json={"title": "Bug", **fields})
+    assert created.status_code == 201, created.json()
+    return created.json()
+
+
+def add_outsider(client: TestClient, email: str) -> tuple[int, tuple[str, str]]:
+    """Create an employee who is not in any project."""
+    login(client, *ADMIN)
+    created = client.post("/employees", json={
+        "name": "Out Sider", "email": email, "password": "Outsider123!", "designation": "Tester",
+    })
+    return created.json()["id"], (email, "Outsider123!")
+
+
+def test_issue_goes_through_every_status_and_back_to_open(client: TestClient):
+    project_id, ids = make_board(client, "Issue life", ("Mine", 2), ("Theirs", 3))
+    issue = raise_issue(client, project_id, EMPLOYEE, severity="Critical", task_id=ids["Mine"])
+    assert (issue["status"], issue["severity"], issue["reporter_name"]) == ("Open", "Critical", "Employee One")
+    url = f"/issues/{issue['id']}"
+
+    # The reporter cannot assign it or change its status, and an open issue cannot be reopened.
+    assert client.patch(url, json={"assignee_id": 2}).status_code == 403
+    assert client.patch(url, json={"status": "Resolved"}).status_code == 403
+    assert client.post(f"{url}/reopen").status_code == 409
+
+    login(client, *ADMIN)
+    assert client.patch(url, json={"assignee_id": 3}).json()["assignee_name"] == "Employee Two"
+    login(client, *OTHER)
+    assert client.patch(url, json={"assignee_id": None}).status_code == 403
+    for status in ("In Progress", "Resolved", "Closed"):
+        assert client.patch(url, json={"status": status}).json()["status"] == status
+    client.patch(url, json={"status": "Closed"})
+    assert client.patch(url, json={"status": "Blocked"}).status_code == 422
+    assert client.patch(url, json={"status": None}).status_code == 422
+
+    # The reporter can reopen it.
+    login(client, *EMPLOYEE)
+    reopened = client.post(f"{url}/reopen")
+    assert reopened.status_code == 200
+    assert [item["details"] for item in reversed(reopened.json()["activities"])] == [
+        "Issue raised",
+        "Assignee changed from Unassigned to Employee Two",
+        "Status changed from Open to In Progress",
+        "Status changed from In Progress to Resolved",
+        "Status changed from Resolved to Closed",
+        "Status changed from Closed to Open",
+    ]
+    assert reopened.json()["activities"][0]["actor_name"] == "Employee One"
+
+    # Another member who is not the reporter or assignee cannot reopen it.
+    login(client, *ADMIN)
+    client.patch(url, json={"status": "Closed", "assignee_id": None})
+    login(client, *OTHER)
+    assert client.post(f"{url}/reopen").status_code == 403
+
+
+def test_only_project_members_can_use_issues(client: TestClient):
+    project_id, ids = make_board(client, "Members", ("Mine", 2), ("Theirs", 3))
+    issues_url = f"/projects/{project_id}/issues"
+    issue = raise_issue(client, project_id, EMPLOYEE, task_id=ids["Mine"])
+    url = f"/issues/{issue['id']}"
+    outsider_id, outsider = add_outsider(client, "issue-outsider@test.local")
+
+    login(client, *outsider)
+    assert client.get(f"/projects/{project_id}/members").status_code == 403
+    assert client.get(issues_url).status_code == 403
+    assert client.post(issues_url, json={"title": "No"}).status_code == 403
+    assert client.get(url).status_code == 403
+    assert client.patch(url, json={"status": "Closed"}).status_code == 403
+    assert client.post(f"{url}/reopen").status_code == 403
+    assert client.post(f"{url}/comments", json={"body": "No"}).status_code == 403
+
+    # Members get only ids and names, and never the full employee list.
+    login(client, *OTHER)
+    members = client.get(f"/projects/{project_id}/members").json()
+    assert all(set(member) == {"id", "name"} for member in members)
+    assert {"Admin User", "Employee One", "Employee Two"} <= {member["name"] for member in members}
+    assert "Out Sider" not in [member["name"] for member in members]
+    assert client.get("/employees").status_code == 403
+    # Another person's task title stays hidden.
+    assert client.get(url).json()["task_title"] is None
+    login(client, *EMPLOYEE)
+    assert client.get(url).json()["task_title"] == "Mine"
+
+    # Linked tasks: own tasks only, and always from the same project.
+    other_project, other_ids = make_board(client, "Members 2", ("Elsewhere", 2))
+    login(client, *EMPLOYEE)
+    assert client.post(issues_url, json={"title": "X", "task_id": ids["Theirs"]}).status_code == 422
+    assert client.post(issues_url, json={"title": "X", "task_id": other_ids["Elsewhere"]}).status_code == 422
+    assert client.post(issues_url, json={"title": "X", "assignee_id": 2}).status_code == 403
+    assert client.post(issues_url, json={"title": "  "}).status_code == 422
+    assert client.post(issues_url, json={"title": "X", "severity": "Huge"}).status_code == 422
+
+    # Assignees must be active members.
+    login(client, *ADMIN)
+    assert client.post(issues_url, json={"title": "X", "task_id": other_ids["Elsewhere"]}).status_code == 422
+    assert client.patch(url, json={"assignee_id": outsider_id}).status_code == 422
+    assert client.post(issues_url, json={"title": "X", "assignee_id": outsider_id}).status_code == 422
+    client.patch("/employees/3", json={"is_active": False})
+    assert client.patch(url, json={"assignee_id": 3}).status_code == 422
+    assert "Employee Two" not in [m["name"] for m in client.get(f"/projects/{project_id}/members").json()]
+    client.patch("/employees/3", json={"is_active": True})
+    assert client.patch(url, json={"assignee_id": 3}).status_code == 200
+    assert client.get("/issues/99999").status_code == 404
+    assert client.get("/projects/99999/issues").status_code == 404
+    client.cookies.clear()
+    assert client.get(url).status_code == 401
+
+    # Losing the last task in the project also ends access, even for the assignee.
+    login(client, *ADMIN)
+    client.delete(f"/tasks/{ids['Theirs']}")
+    login(client, *OTHER)
+    assert client.get(url).status_code == 403
+
+
+def test_issue_notifications_and_mentions(client: TestClient):
+    project_id, ids = make_board(client, "Alerts", ("Mine", 2), ("Theirs", 3))
+    third_id, third = add_outsider(client, "issue-third@test.local")
+    client.post(f"/projects/{project_id}/tasks", json={"title": "Third", "assignee_id": third_id})
+    _, outsider = add_outsider(client, "issue-fourth@test.local")
+    client.patch(f"/employees/{third_id}", json={"name": "Employee"})
+    everyone = (ADMIN, EMPLOYEE, OTHER, third, outsider)
+    for account in everyone:
+        new_messages(client, account)
+
+    # Raised by an employee: admins hear about it, other members do not.
+    raise_issue(client, project_id, EMPLOYEE, task_id=ids["Mine"])
+    assert new_messages(client, ADMIN) == ['Employee One raised issue "Bug" in Alerts']
+    for account in (EMPLOYEE, OTHER, third, outsider):
+        assert new_messages(client, account) == []
+
+    # Raised by an admin: the assignee and the linked task's assignee get one message each.
+    issue = raise_issue(client, project_id, ADMIN, task_id=ids["Mine"], assignee_id=3)
+    url = f"/issues/{issue['id']}"
+    assert new_messages(client, EMPLOYEE) == ['Admin User raised issue "Bug" in Alerts']
+    assert client.get("/notifications").json()[0]["link"] == f"#/issues/{issue['id']}"
+    assert new_messages(client, OTHER) == ['Admin User assigned you to issue "Bug"']
+    assert new_messages(client, ADMIN) == []
+    assert new_messages(client, third) == []
+
+    # Assigning later notifies only the new assignee, and only on a real change.
+    login(client, *ADMIN)
+    client.patch(url, json={"assignee_id": 2})
+    client.patch(url, json={"assignee_id": 2})
+    assert new_messages(client, EMPLOYEE) == ['Admin User assigned you to issue "Bug"']
+    assert new_messages(client, OTHER) == []
+
+    # "@Employee One" does not also mention the member called "Employee".
+    # Non-members, email-like text and the writer are not mentioned.
+    login(client, *OTHER)
+    body = "<b>Hi</b> @employee one, not me@Employee or @Out Sider or @Employee Two"
+    commented = client.post(f"{url}/comments", json={"body": body})
+    assert commented.status_code == 201
+    assert commented.json()["comments"][0]["body"] == body
+    assert commented.json()["comments"][0]["author_name"] == "Employee Two"
+    assert commented.json()["activities"][0]["details"] == "Comment added"
+    assert new_messages(client, EMPLOYEE) == ['Employee Two mentioned you in issue "Bug"']
+    for account in (ADMIN, OTHER, third, outsider):
+        assert new_messages(client, account) == []
+    login(client, *OTHER)
+    assert client.post(f"{url}/comments", json={"body": "  "}).status_code == 422
+    assert client.post(f"{url}/comments", json={"body": "x" * 2001}).status_code == 422
+
+
+def test_archived_issues_are_read_only_and_task_deletion_keeps_issues(client: TestClient, database):
+    project_id, ids = make_board(client, "Issue archive", ("Linked", 2), ("Other", 2))
+    issue = raise_issue(client, project_id, EMPLOYEE, task_id=ids["Linked"])
+    url = f"/issues/{issue['id']}"
+    login(client, *ADMIN)
+    client.patch(url, json={"assignee_id": 2, "status": "Closed"})
+
+    client.post(f"/projects/{project_id}/archive")
+    login(client, *EMPLOYEE)
+    assert client.get(url).json()["is_archived"] is True
+    assert len(client.get(f"/projects/{project_id}/issues").json()) == 1
+    assert client.post(f"/projects/{project_id}/issues", json={"title": "New"}).status_code == 409
+    assert client.patch(url, json={"status": "Open"}).status_code == 409
+    assert client.post(f"{url}/reopen").status_code == 409
+    assert client.post(f"{url}/comments", json={"body": "Hi"}).status_code == 409
+    login(client, *ADMIN)
+    assert client.patch(url, json={"assignee_id": None}).status_code == 409
+
+    client.post(f"/projects/{project_id}/restore")
+    assert client.delete(f"/tasks/{ids['Linked']}").status_code == 204
+    kept = client.get(url).json()
+    assert (kept["task_id"], kept["title"], kept["status"]) == (None, "Bug", "Closed")
+    assert kept["activities"][0]["details"] == "Link removed because the task was deleted"
+
+    # Deleting the project deletes its issues, comments and history.
+    client.post(f"{url}/comments", json={"body": "Hi"})
+    assert client.delete(f"/projects/{project_id}").status_code == 204
+    assert client.get(url).status_code == 404
+    db = database()
+    assert db.query(IssueComment).filter(IssueComment.issue_id == issue["id"]).count() == 0
+    assert db.query(IssueActivity).filter(IssueActivity.issue_id == issue["id"]).count() == 0
+    db.close()

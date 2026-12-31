@@ -3,9 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import { getCalendarTasks } from "../api/client";
 import ErrorState from "../components/ErrorState";
 import LoadingState from "../components/LoadingState";
+import { iso } from "../dates";
 import { statusClass, statusLabel } from "../taskStatus";
 
-const iso = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 const monday = (date) => {
   const result = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   result.setDate(result.getDate() - ((result.getDay() + 6) % 7));

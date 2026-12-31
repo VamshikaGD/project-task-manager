@@ -6,7 +6,7 @@ from app.database import Base, engine, upgrade_schema
 from app.models import Employee as Employee
 from app.models import Project as Project
 from app.models import Task as Task
-from app.routers import auth, dashboard, employees, notifications, projects, tasks
+from app.routers import auth, dashboard, employees, issues, notifications, projects, tasks
 
 
 Base.metadata.create_all(bind=engine)
@@ -32,6 +32,7 @@ app.include_router(employees.router)
 app.include_router(tasks.router)
 app.include_router(dashboard.router)
 app.include_router(notifications.router)
+app.include_router(issues.router)
 
 
 @app.get("/health")

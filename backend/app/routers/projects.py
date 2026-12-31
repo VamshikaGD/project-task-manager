@@ -16,6 +16,7 @@ from app.services.project_service import (
     create_project,
     delete_project,
     get_project,
+    is_project_member,
     list_projects,
     restore_project,
     update_project,
@@ -57,7 +58,7 @@ def add_project(data: ProjectCreate, db: Session = Depends(get_db), _admin=Depen
 def get_one_project(project_id: int, db: Session = Depends(get_db), user: Employee = Depends(get_current_user)):
     try:
         project = get_project(db, project_id)
-        if user.role != "admin" and not any(task.assignee_id == user.id for task in project.tasks):
+        if not is_project_member(db, project_id, user):
             raise HTTPException(status_code=403, detail="This project is not assigned to you")
         if user.role == "admin":
             return project
