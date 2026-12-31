@@ -453,3 +453,96 @@ def test_review_counts_priority_filter_and_project_progress(client: TestClient):
     assert progress() == (1, 3)
     login(client, "employee@test.local", "EmployeePass123!")
     assert progress() == (1, 2)
+
+
+EMPLOYEE = ("employee@test.local", "EmployeePass123!")
+OTHER = ("other@test.local", "EmployeePass123!")
+ADMIN = ("admin@test.local", "AdminPass123!")
+
+
+def new_messages(client: TestClient, account: tuple[str, str]) -> list[str]:
+    """Log in, return the unread messages (oldest first) and mark them as read."""
+    login(client, *account)
+    items = client.get("/notifications").json()
+    messages = [item["message"] for item in reversed(items) if item["read_at"] is None]
+    assert client.get("/notifications/unread-count").json() == {"unread": len(messages)}
+    assert client.post("/notifications/read-all").status_code == 204
+    assert client.get("/notifications/unread-count").json() == {"unread": 0}
+    return messages
+
+
+def test_task_changes_notify_the_right_people(client: TestClient):
+    login(client, *ADMIN)
+    second_admin = ("second-admin@test.local", "SecondAdmin123!")
+    created = client.post("/employees", json={
+        "name": "Second Admin", "email": second_admin[0], "password": second_admin[1],
+        "designation": "Manager", "role": "admin",
+    })
+    everyone = (EMPLOYEE, OTHER, ADMIN, second_admin)
+    for account in everyone:
+        new_messages(client, account)
+
+    # Creating an assigned task and reassigning it notify only the new assignee.
+    project_id, ids = make_board(client, "Notify", ("Task", 2))
+    task_url = f"/tasks/{ids['Task']}"
+    client.patch(task_url, json={"assignee_id": 3})
+    client.patch(task_url, json={"assignee_id": 3, "title": "Task"})
+    assert new_messages(client, EMPLOYEE) == ['Admin User assigned you to "Task" in Notify']
+    assert new_messages(client, second_admin) == []
+
+    # Both ways to change a status notify the admins, but not the person who did it.
+    login(client, *OTHER)
+    client.patch(task_url, json={"status": "In Progress"})
+    client.post(f"{task_url}/move", json={"status": "Review"})
+    # The status stays the same here, so nothing is sent.
+    client.patch(task_url, json={"status": "Review"})
+    client.post(f"{task_url}/move", json={"status": "Review"})
+    expected = [
+        'Employee Two moved "Task" from To Do to In Progress',
+        'Employee Two moved "Task" from In Progress to Review',
+    ]
+    assert new_messages(client, ADMIN) == expected
+    assert new_messages(client, second_admin) == expected
+    assert new_messages(client, OTHER) == ['Admin User assigned you to "Task" in Notify']
+
+    # The assignee is told when an admin changes the status. Deactivated users are not.
+    login(client, *ADMIN)
+    admin_url = f"/employees/{created.json()['id']}"
+    client.patch(admin_url, json={"is_active": False})
+    client.post(f"{task_url}/move", json={"status": "Completed"})
+    client.patch(admin_url, json={"is_active": True})
+    assert new_messages(client, second_admin) == []
+    assert new_messages(client, ADMIN) == []
+    assert new_messages(client, OTHER) == ['Admin User moved "Task" from Review to Completed']
+    assert client.get("/notifications").json()[0]["link"] == f"#/projects/{project_id}"
+
+    # A refused change sends nothing.
+    login(client, *ADMIN)
+    client.post(f"/projects/{project_id}/archive")
+    assert client.post(f"{task_url}/move", json={"status": "Todo"}).status_code == 409
+    assert new_messages(client, OTHER) == []
+
+
+def test_notifications_are_private(client: TestClient):
+    assert client.get("/notifications").status_code == 401
+    make_board(client, "Private", ("Secret", 2))
+    login(client, *EMPLOYEE)
+    item = client.get("/notifications").json()[0]
+    url = f"/notifications/{item['id']}/read"
+
+    for account in (OTHER, ADMIN):
+        login(client, *account)
+        assert item["id"] not in [row["id"] for row in client.get("/notifications").json()]
+        assert client.post(url).status_code == 403
+        assert client.post("/notifications/read-all").status_code == 204
+
+    login(client, *EMPLOYEE)
+    assert client.get("/notifications").json()[0]["read_at"] is None
+    read = client.post(url)
+    assert read.status_code == 200
+    assert read.json()["read_at"] is not None
+    assert client.post(url).json() == read.json()
+    assert client.post("/notifications/99999/read").status_code == 404
+
+    older = client.get(f"/notifications?before_id={item['id']}").json()
+    assert all(row["id"] < item["id"] for row in older)
