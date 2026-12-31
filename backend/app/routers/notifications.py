@@ -3,15 +3,16 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Employee
-from app.schemas.notification import NotificationRead, UnreadCount
-from app.security import get_current_user
-from app.services import NotFoundError
+from app.schemas.notification import AnnouncementCreate, AnnouncementSent, NotificationRead, UnreadCount
+from app.security import get_current_user, require_admin
+from app.services import InvalidDataError, NotFoundError
 from app.services.notification_service import (
     count_unread,
     get_notification,
     list_notifications,
     mark_all_read,
     mark_read,
+    send_announcement,
 )
 
 
@@ -35,6 +36,14 @@ def get_unread_count(db: Session = Depends(get_db), user: Employee = Depends(get
 @router.post("/read-all", status_code=status.HTTP_204_NO_CONTENT)
 def read_all(db: Session = Depends(get_db), user: Employee = Depends(get_current_user)):
     mark_all_read(db, user.id)
+
+
+@router.post("/announcements", response_model=AnnouncementSent, status_code=status.HTTP_201_CREATED)
+def announce(data: AnnouncementCreate, db: Session = Depends(get_db), admin: Employee = Depends(require_admin)):
+    try:
+        return AnnouncementSent(sent=send_announcement(db, data, admin))
+    except InvalidDataError as error:
+        raise HTTPException(status_code=422, detail=str(error))
 
 
 @router.post("/{notification_id}/read", response_model=NotificationRead)

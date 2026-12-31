@@ -1,19 +1,23 @@
 import { useEffect, useState } from "react";
 
 import { getNotifications, markAllNotificationsRead, markNotificationRead } from "../api/client";
+import AnnouncementForm from "../components/AnnouncementForm";
 import ErrorState from "../components/ErrorState";
 import LoadingState from "../components/LoadingState";
+import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { REFRESH_MS, announceNotificationsChanged } from "../notifications";
 
 const PAGE_SIZE = 50;
 
 export default function NotificationsPage() {
+  const { user } = useAuth();
   const showToast = useToast();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [hasOlder, setHasOlder] = useState(false);
+  const [showForm, setShowForm] = useState(false);
 
   async function loadFirstPage() {
     setLoading(true);
@@ -92,10 +96,21 @@ export default function NotificationsPage() {
           <h1>Notifications</h1>
           <p>Open a notification to go to its project or issue.</p>
         </div>
-        <button type="button" className="button-quiet" onClick={markAllRead} disabled={items.length === 0}>
-          Mark all as read
-        </button>
+        <div className="header-actions">
+          <button type="button" className="button-quiet" onClick={markAllRead} disabled={items.length === 0}>
+            Mark all as read
+          </button>
+          {user.role === "admin" && <button type="button" onClick={() => setShowForm(true)}>Send notification</button>}
+        </div>
       </header>
+
+      {showForm && user.role === "admin" && (
+        <section className="form-panel">
+          <h2>Send notification</h2>
+          <AnnouncementForm onSent={() => setShowForm(false)} />
+          <button type="button" className="secondary-button" onClick={() => setShowForm(false)}>Cancel</button>
+        </section>
+      )}
 
       {loading && <LoadingState label="Loading notifications..." />}
       {!loading && error && <ErrorState message={error} onRetry={loadFirstPage} />}

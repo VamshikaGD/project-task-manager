@@ -22,6 +22,8 @@ Labels:  (M) mandatory, from the assignment
   The uploader or an admin can delete a file.
 - Notifications refresh every 30 seconds. No WebSockets.
 - Nobody is notified about their own action.
+- Only admins can send announcements. Everyone = all active users except the
+  sender.
 - "Due soon" = due within 3 days and not completed.
   "Overdue" = due date has passed and not completed.
 - A due date cannot be before today. Checked only when it is set or changed,
@@ -238,6 +240,18 @@ Commits:
 Done when: a text file renamed to photo.png is rejected.
 
 ----------------------------------------------------------------------
+EXTRA - ANNOUNCEMENTS
+Branch: feature/announcements
+[x] (R) "Send notification" button for admins on the Notifications page.
+[x] (R) Message of up to 300 characters, to everyone or to chosen people.
+[x] (R) Reuse notify(), with no new table. Show how many people received it.
+Commits:
+    feat: add announcement endpoint
+    feat: add send notification form
+    test: cover announcements
+Done when: an employee cannot send one, and a blank message is refused.
+
+----------------------------------------------------------------------
 PHASE 9 - DASHBOARDS
 Branch: feature/dashboard
 [ ] (R) Admin: totals for projects, tasks, overdue tasks and open issues.
@@ -321,7 +335,7 @@ PR TEMPLATE
     Rebase alternative, only on a branch nobody else uses:
       git rebase origin/develop
 
-[ ] Resolve a merge conflict (Phase 2)
+[x] Resolve a merge conflict (Phase 2)
     Change the same README line on two branches and merge the first.
     Then merge develop into the second, and:
       - edit the file and remove the <<<<<<<, ======= and >>>>>>> markers
@@ -329,12 +343,12 @@ PR TEMPLATE
       - git commit
     Explain in the PR which version you kept and why.
 
-[ ] Revert a commit safely (Phase 4, on branch practice/revert)
+[x] Revert a commit safely (Phase 4, on branch practice/revert)
       git log --oneline
       git revert <commit-id>
     Why: it undoes the change with a new commit and keeps the history.
 
-[ ] Cherry-pick a commit (Phase 5)
+[x] Cherry-pick a commit (Phase 5)
       git switch <target-branch>
       git cherry-pick <commit-id>
     Why: it copies one needed fix without merging the whole branch.
