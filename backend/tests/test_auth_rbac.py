@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db, utc_now
+from app import storage
 from app.main import app
 from app.models import Employee, IssueActivity, IssueComment, Project, Task
 from app.schemas.employee import EmployeeCreate
@@ -76,6 +77,13 @@ def client(database) -> Generator[TestClient, None, None]:
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def storage_dir(tmp_path, monkeypatch):
+    """Keep test files out of the real backend/storage folder."""
+    monkeypatch.setattr(storage, "STORAGE_DIR", tmp_path / "storage")
+    return tmp_path / "storage"
 
 
 def login(client: TestClient, email: str, password: str) -> dict:
@@ -830,3 +838,139 @@ def test_outside_assignee_can_open_only_their_issue(client: TestClient):
     assert client.post(f"{url}/comments", json={"body": "Hi"}).status_code == 403
     assert client.patch(url, json={"status": "Closed"}).status_code == 403
     assert client.post(f"{url}/reopen").status_code == 403
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"picture"
+
+
+def upload(client: TestClient, url: str, name: str = "photo.png", content: bytes = PNG):
+    return client.post(f"{url}/attachments", params={"name": name}, content=content)
+
+
+def stored_files(storage_dir) -> list[bytes]:
+    return [path.read_bytes() for path in storage_dir.iterdir()] if storage_dir.exists() else []
+
+
+def test_upload_checks_real_type_and_size(client: TestClient, storage_dir):
+    project_id, ids = make_board(client, "Uploads", ("Task", 2))
+    url = f"/projects/{project_id}"
+
+    # The contents decide the type, not the name or the browser's type.
+    for content in (b"just text", b"", b"<svg></svg>", b"RIFF1234WAVE"):
+        fake = client.post(
+            f"{url}/attachments?name=photo.png", content=content, headers={"Content-Type": "image/png"}
+        )
+        assert fake.status_code == 415
+        assert fake.json()["detail"] == "Only PNG, JPEG, WebP and PDF files are allowed"
+
+    limit = 10 * 1024 * 1024
+    too_large = upload(client, url, content=PNG + b"x" * limit)
+    assert too_large.status_code == 413
+    assert "10 MB" in too_large.json()["detail"]
+    assert stored_files(storage_dir) == []
+    assert upload(client, url, content=PNG.ljust(limit, b"x")).json()["size"] == limit
+
+    for content, content_type in (
+        (PNG, "image/png"),
+        (b"\xff\xd8\xff\xe0", "image/jpeg"),
+        (b"RIFF1234WEBP", "image/webp"),
+        (b"%PDF-1.7", "application/pdf"),
+    ):
+        created = upload(client, url, "notes.txt", content)
+        assert created.status_code == 201
+        assert created.json()["content_type"] == content_type
+        download = client.get(f"/attachments/{created.json()['id']}/download")
+        assert download.content == content
+        assert download.headers["content-type"] == content_type
+        assert download.headers["x-content-type-options"] == "nosniff"
+        assert download.headers["content-disposition"].startswith("attachment")
+
+    # The name is only text. The stored file has a random name inside the storage folder.
+    created = upload(client, url, '../../evil"\r\nX-Bad: 1.png').json()
+    assert created["name"] == '../../evil"X-Bad: 1.png'
+    assert "x-bad" not in client.get(f"/attachments/{created['id']}/download").headers
+    assert not (storage_dir.parent.parent / "evil").exists()
+    assert all(len(path.name) == 32 for path in storage_dir.iterdir())
+    assert upload(client, url, "x" * 300).json()["name"] == "x" * 255
+    # A stream without a length is stopped too.
+    assert client.post(f"{url}/attachments?name=a", content=(PNG * 1000 for _ in range(1000))).status_code == 413
+
+
+def test_file_permissions(client: TestClient):
+    project_id, ids = make_board(client, "File access", ("Mine", 2), ("Theirs", 3))
+    project_url, mine, theirs = f"/projects/{project_id}", f"/tasks/{ids['Mine']}", f"/tasks/{ids['Theirs']}"
+    outsider_id, outsider = add_outsider(client, "file-outsider@test.local")
+    issue = raise_issue(client, project_id, ADMIN, assignee_id=outsider_id)
+    project_file = upload(client, project_url, "project.png").json()
+    their_file = upload(client, theirs, "theirs.png").json()
+
+    login(client, *EMPLOYEE)
+    my_file = upload(client, mine, "mine.png").json()
+    assert (my_file["task_title"], my_file["uploader_name"]) == ("Mine", "Employee One")
+    my_project_file = upload(client, project_url, "shared.png").json()
+
+    # Employees see project files and files of their own tasks only.
+    names = [item["name"] for item in client.get(f"{project_url}/attachments").json()]
+    assert names == ["shared.png", "mine.png", "project.png"]
+    assert [item["name"] for item in client.get(f"{mine}/attachments").json()] == ["mine.png"]
+    assert client.get(f"/attachments/{project_file['id']}/download").status_code == 200
+    assert client.get(f"/attachments/{their_file['id']}/download").status_code == 403
+    assert client.delete(f"/attachments/{their_file['id']}").status_code == 403
+    assert client.get(f"{theirs}/attachments").status_code == 403
+    assert upload(client, theirs).status_code == 403
+
+    # Only the uploader or an admin can delete.
+    assert client.delete(f"/attachments/{project_file['id']}").status_code == 403
+    assert client.delete(f"/attachments/{my_project_file['id']}").status_code == 204
+    assert client.get(f"/attachments/{my_project_file['id']}/download").status_code == 404
+
+    # An outside issue assignee can open the issue, but gets no files.
+    login(client, *outsider)
+    assert client.get(f"/issues/{issue['id']}").status_code == 200
+    for url in (project_url, mine):
+        assert client.get(f"{url}/attachments").status_code == 403
+        assert upload(client, url).status_code == 403
+    assert client.get(f"/attachments/{project_file['id']}/download").status_code == 403
+    assert client.delete(f"/attachments/{project_file['id']}").status_code == 403
+
+    # Task files follow the task to its new assignee, even for the uploader.
+    login(client, *ADMIN)
+    assert len(client.get(f"{project_url}/attachments").json()) == 3
+    client.patch(mine, json={"assignee_id": 3})
+    login(client, *OTHER)
+    assert client.get(f"/attachments/{my_file['id']}/download").status_code == 200
+    assert client.delete(f"/attachments/{my_file['id']}").status_code == 403
+    login(client, *EMPLOYEE)
+    assert client.get(f"/attachments/{my_file['id']}/download").status_code == 403
+
+    client.cookies.clear()
+    assert client.get(f"/attachments/{project_file['id']}/download").status_code == 401
+    assert upload(client, project_url).status_code == 401
+
+
+def test_archived_files_and_deleting_stored_files(client: TestClient, storage_dir):
+    project_id, ids = make_board(client, "File cleanup", ("One", 2), ("Two", 2))
+    project_url = f"/projects/{project_id}"
+    one = upload(client, f"/tasks/{ids['One']}", content=PNG + b"1").json()
+    upload(client, f"/tasks/{ids['Two']}", content=PNG + b"2")
+    upload(client, project_url, content=PNG + b"3")
+    last = upload(client, project_url, content=PNG + b"4").json()
+
+    # Archived: view and download only.
+    client.post(f"{project_url}/archive")
+    assert len(client.get(f"{project_url}/attachments").json()) == 4
+    assert client.get(f"/attachments/{one['id']}/download").status_code == 200
+    assert upload(client, project_url).status_code == 409
+    assert upload(client, f"/tasks/{ids['One']}").status_code == 409
+    assert client.delete(f"/attachments/{one['id']}").status_code == 409
+    assert len(stored_files(storage_dir)) == 4
+    client.post(f"{project_url}/restore")
+
+    # Deleting a file, a task or a project also deletes the stored files.
+    assert client.delete(f"/attachments/{last['id']}").status_code == 204
+    assert sorted(stored_files(storage_dir)) == [PNG + b"1", PNG + b"2", PNG + b"3"]
+    assert client.delete(f"/tasks/{ids['One']}").status_code == 204
+    assert sorted(stored_files(storage_dir)) == [PNG + b"2", PNG + b"3"]
+    assert client.get(f"/attachments/{one['id']}/download").status_code == 404
+    assert client.delete(project_url).status_code == 204
+    assert stored_files(storage_dir) == []
