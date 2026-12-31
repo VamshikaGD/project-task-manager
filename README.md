@@ -56,6 +56,14 @@ demo accounts in the Docker backend:
 docker compose --env-file .env -f docker-compose.build.yml exec backend python -m app.seed
 ```
 
+To fill the app with demo data for a presentation, run this instead:
+
+```powershell
+docker compose --env-file .env -f docker-compose.build.yml exec backend python -m app.seed_demo
+```
+
+See [Demo data](#demo-data) for what it adds.
+
 For production, build and publish the backend and frontend images, set
 `BACKEND_IMAGE` and `FRONTEND_IMAGE` to those image references in `.env`, and
 set `VITE_API_URL`, `CORS_ORIGINS`, and `COOKIE_SECURE=true` for the deployment.
@@ -118,6 +126,23 @@ The login screen only accepts an existing account. An existing Admin creates
 Employee or Admin accounts from the **Create employee** and **Create admin**
 workspace pages. The entered email and password are saved and can be used to
 sign in later.
+
+## Demo data
+
+`python -m app.seed_demo` fills the app for a presentation:
+
+- the demo admin and 10 demo employees, in different departments
+- 6 active and 2 archived projects with 51 tasks
+- 15 issues with comments, mentions and history
+- read and unread notifications, two announcements and 6 sample PNG and PDF files
+
+All dates are relative to the day it runs. It only adds data: existing accounts,
+passwords, projects and tasks are never changed. Running it again adds nothing
+while a demo project is still there. All new employees use the demo employee
+password above.
+
+Run it in the same place as the backend, because the sample files are saved in
+that backend's storage. The passwords are public, so do not run it in production.
 
 ## Authorization rules
 
