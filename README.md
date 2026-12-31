@@ -1,94 +1,210 @@
 # TaskFlow
 
-TaskFlow is a React and FastAPI project management app with role-aware admin and employee workspaces. FastAPI enforces authorization on protected APIs; the frontend also guards pages and changes navigation by role.
+TaskFlow is a project management app for a small team. Admins plan projects and
+assign work. Employees see and update only what belongs to them. The API checks
+every permission; the pages only hide what a user cannot use.
+
+- [Features](#features)
+- [Roles and permissions](#roles-and-permissions)
+- [Run with Docker](#run-with-docker)
+- [Accounts and demo data](#accounts-and-demo-data)
+- [Deploy on an Ubuntu server](#deploy-on-an-ubuntu-server)
+- [Develop on Windows without Docker for the app](#develop-on-windows-without-docker-for-the-app)
+- [How the main features work](#how-the-main-features-work)
+- [API](#api)
+- [Data model](#data-model)
+- [Tests](#tests)
+- [Project structure](#project-structure)
 
 ## Features
 
-- Email-and-password authentication with HttpOnly cookie sessions.
-- Admin and employee roles enforced by backend dependencies and resource ownership checks.
-- Project and task management, assignment, task status changes, filtering, and progress on project cards.
-- Four column Kanban board with drag and drop. Status and card order are saved.
-- Overdue and due soon labels on tasks.
+- Projects with Tasks, Board, Issues and Files tabs, and archive and restore.
+- Kanban board with drag and drop. Status and card order are saved.
+- Tasks with assignee, priority, due date, history, search and filters.
 - Issues with severity, status, comments, @mentions and history.
-- File attachments on projects and tasks, with image previews.
-- Notifications for task and issue changes, with an unread count.
-- Announcements from admins to everyone or to chosen people.
-- Project archive and restore, with a separate Archived tab.
-- Admin dashboard with totals, tasks by status, open issues by severity, project
-  progress and team workload.
-- Employee dashboard with own totals, progress, deadlines, assigned issues and
-  recent notifications.
-- Employee task list scoped to the signed in employee.
-- Day, week, and month deadline calendar; task activity history.
-- Admin employee account creation, role management, and account deactivation.
-- Self service profile edits and password changes.
-- Light and dark themes, saved in the browser, and pop-up messages for success and errors.
-- PostgreSQL support, with SQLite available for quick local exploration.
-- OpenAPI documentation, Postman collection, and automated role/auth checks.
+- PNG, JPEG, WebP and PDF files on projects and tasks, with image previews.
+- Notifications with an unread count, and announcements from admins.
+- A dashboard for each role, and a day, week and month deadline calendar.
+- Account management for admins, and profile and password changes for everyone.
+- Light and dark themes. The pages also work on phones.
 
-## Technology
+**Built with** React 19 and Vite, Python 3.13 and FastAPI, SQLAlchemy, and
+PostgreSQL 16. Without a `DATABASE_URL` the backend uses a local SQLite file.
 
-- Frontend: React 19, Vite, JavaScript, CSS
-- Backend: Python, FastAPI, SQLAlchemy, Pydantic
-- Database: PostgreSQL (recommended), SQLite (local fallback)
-- Authentication: email text plus password lookup with HS256 JWTs in HttpOnly cookies
-- API workflow: Postman; automated checks: pytest
+## Roles and permissions
 
-## Run the complete app with Docker
+**Project members** are all admins, plus employees with a task in that project.
+Deactivated users cannot log in and are not members.
 
-Install Docker Desktop, then copy `.env.example` to `.env` and set the
-database password and JWT secret. Build and run the local images with:
+| Action | Admin | Employee |
+| --- | --- | --- |
+| Create, edit, archive, restore or delete projects | Yes | No |
+| See projects | All | Projects where they have a task |
+| Create, edit, assign or delete tasks | Yes | No |
+| See tasks, task history and the calendar | All | Own tasks |
+| Change a task's status or move its card | All | Own tasks |
+| Raise and comment on issues | Yes | In their projects; can link only their own tasks |
+| Assign issues | Yes, to any active person | No |
+| Change an issue's status | Yes | Only if they are its assignee |
+| Reopen a resolved or closed issue | Yes | Reporter or assignee |
+| See and add files | All | Project files, and files of their own tasks |
+| Delete a file | Yes | Own uploads they can still see |
+| Send announcements | Yes | No |
+| Read notifications | Own | Own |
+| Manage accounts | Yes | No |
+
+An issue can be assigned to somebody outside the project. That person can open
+only that issue, and loses access when it is reassigned.
+
+## Run with Docker
+
+You need Git and Docker Desktop.
 
 ```powershell
+git clone https://github.com/VamshikaGD/project-task-manager.git
+cd project-task-manager
 Copy-Item .env.example .env
-docker compose --env-file .env -f docker-compose.build.yml up --build
 ```
 
-Open `http://localhost:5173`. The API is available at
-`http://localhost:8000`, and its documentation is at
-`http://localhost:8000/docs`.
-
-PostgreSQL data and attached files are stored in Docker volumes, so they
-survive a container rebuild. To create
-demo accounts in the Docker backend:
+Open `.env` and replace the values of `POSTGRES_PASSWORD` and `JWT_SECRET_KEY`
+with long random text. Use only letters and numbers in the database password,
+because it becomes part of an address. Then start the app and add the accounts:
 
 ```powershell
-docker compose --env-file .env -f docker-compose.build.yml exec backend python -m app.seed
+docker compose -f docker-compose.build.yml up --build -d
+docker compose -f docker-compose.build.yml exec backend python -m app.seed
 ```
 
-To fill the app with demo data for a presentation, run this instead:
+- App: `http://localhost:5173`
+- API documentation: `http://localhost:8000/docs`
 
-```powershell
-docker compose --env-file .env -f docker-compose.build.yml exec backend python -m app.seed_demo
+`docker compose -f docker-compose.build.yml down` stops the app. The database
+and files are kept in Docker volumes. Adding `-v` **deletes** them.
+
+| Setting in `.env` | Meaning |
+| --- | --- |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Used when the database is first created. Changing the password here later does not change it in an existing database. |
+| `JWT_SECRET_KEY` | Signs the login sessions. Changing it logs everyone out. |
+| `COOKIE_SECURE` | `true` only when the app is opened with HTTPS |
+| `CORS_ORIGINS` | Addresses of the app that may call the API, separated by commas |
+| `VITE_API_URL` | Address of the API, as seen from the user's browser |
+| `POSTGRES_HOST_PORT`, `BACKEND_HOST_PORT`, `FRONTEND_HOST_PORT` | Ports on your computer. If you change the last two, also change the two addresses above. |
+| `POSTGRES_IMAGE`, `BACKEND_IMAGE`, `FRONTEND_IMAGE` | Docker image names |
+
+`docker-compose.prod.yml` runs images that were already built and published,
+instead of building them. It uses the same settings.
+
+## Accounts and demo data
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | `admin@taskflow.local` | `AdminPass123!` |
+| Employee | `asha@example.com` | `EmployeePass123!` |
+| Employee | `ben@example.com` | `EmployeePass123!` |
+
+There are two commands. Run them where the backend runs, as shown above:
+
+- `python -m app.seed` creates the admin and 5 employees. If they exist, it
+  **resets** their passwords, reactivates them and restores their roles.
+- `python -m app.seed_demo` fills the app for a presentation: 10 employees, 6
+  active and 2 archived projects, 51 tasks, 15 issues, notifications, two
+  announcements and 6 sample files. It creates missing accounts and never
+  changes existing data. All dates fit the day it runs. Running it again adds
+  nothing while a demo project is still there.
+
+There is no sign-up page. An admin creates accounts with **Create employee** and
+**Create admin**. The email can be any text; it is only used to log in. Every
+account needs a name and a designation, and passwords have at least 8 characters.
+
+## Deploy on an Ubuntu server
+
+These steps run TaskFlow for a demo on Ubuntu 22.04 or later, without HTTPS.
+Replace `SERVER-IP` with the server's address everywhere.
+
+**1. Install Docker and get the code**
+
+```bash
+sudo apt update
+sudo apt install -y git docker.io docker-compose-v2 docker-buildx
+git clone https://github.com/VamshikaGD/project-task-manager.git
+cd project-task-manager
 ```
 
-See [Demo data](#demo-data) for what it adds.
+**2. Create `.env`**
 
-For production, build and publish the backend and frontend images, set
-`BACKEND_IMAGE` and `FRONTEND_IMAGE` to those image references in `.env`, and
-set `VITE_API_URL`, `CORS_ORIGINS`, and `COOKIE_SECURE=true` for the deployment.
-The frontend API URL is baked into the frontend image at build time. Start the
-production stack with:
-
-```powershell
-docker compose --env-file .env -f docker-compose.prod.yml up -d
+```bash
+cp .env.example .env
+openssl rand -hex 32   # run it twice: once for each secret
+nano .env
 ```
 
-Stop the local stack with `docker compose --env-file .env -f docker-compose.build.yml down`.
-Add `-v` only when you also want to delete the PostgreSQL, uploads, and file storage volumes.
+Change these lines and keep the others:
 
-## Start with PostgreSQL on Windows
+```text
+POSTGRES_PASSWORD=first-random-value
+JWT_SECRET_KEY=second-random-value
+POSTGRES_HOST_PORT=127.0.0.1:5432
+VITE_API_URL=http://SERVER-IP:8000
+CORS_ORIGINS=http://SERVER-IP:5173
+COOKIE_SECURE=false
+```
 
-Install Python 3.13+, Node.js 20+, Git, and Docker Desktop. From the project root, start PostgreSQL and create the backend environment file:
+- `VITE_API_URL` is where the browser finds the API. `localhost` would mean the
+  visitor's own computer. It is built into the frontend, so run the build again
+  after changing it.
+- `CORS_ORIGINS` is the address people type to open the app. The browser blocks
+  API calls from any other address. Write it without a `/` at the end.
+- `COOKIE_SECURE` stays `false` because browsers do not save secure cookies from
+  an `http://` address, so nobody could stay logged in. With HTTPS, set it to
+  `true` and use `https://` in both addresses.
+- `127.0.0.1:` keeps the database reachable only from the server itself. Docker
+  ports can bypass the `ufw` firewall, so do not leave this out.
+
+**3. Start the app and add demo data**
+
+```bash
+sudo docker compose -f docker-compose.build.yml up --build -d
+sudo docker compose -f docker-compose.build.yml exec backend python -m app.seed_demo
+```
+
+Allow ports 5173 and 8000 in your provider's firewall, then open
+`http://SERVER-IP:5173`.
+
+The demo passwords are public. Log in as the admin and change that password in
+**My profile** straight away, and do not run `app.seed` later, because it resets
+it. The demo employees also have a public password, so deactivate those you do
+not need. Without HTTPS, passwords and data are sent unencrypted, so use this
+setup only for demos and never with real data.
+
+**Update and logs**
+
+```bash
+git pull
+sudo docker compose -f docker-compose.build.yml up --build -d
+sudo docker compose -f docker-compose.build.yml ps
+sudo docker compose -f docker-compose.build.yml logs -f --tail 100 backend
+```
+
+An update keeps the database and files. New tables and columns are added when
+the backend starts.
+
+## Develop on Windows without Docker for the app
+
+Docker runs only the database here. You also need Python 3.13 and Node.js 20 or
+later. First create `.env` as described in [Run with Docker](#run-with-docker),
+then:
 
 ```powershell
-docker compose --env-file .env -f docker-compose.build.yml up -d database
+docker compose -f docker-compose.build.yml up -d database
 Copy-Item backend\.env.example backend\.env
 ```
 
-Edit `backend\.env` and replace `JWT_SECRET_KEY` with a long random secret. The compose file uses the root `.env` database settings.
+In `backend\.env`, set a `JWT_SECRET_KEY`, and make the password in
+`DATABASE_URL` the same as `POSTGRES_PASSWORD` in `.env`
+(`postgresql+psycopg://taskflow:PASSWORD@localhost:5432/taskflow`). To use
+SQLite instead, remove the `DATABASE_URL` line and skip the database command.
 
-In the first VS Code terminal:
+First terminal:
 
 ```powershell
 cd backend
@@ -99,7 +215,7 @@ python -m app.seed
 python -m uvicorn app.main:app --reload
 ```
 
-In a second VS Code terminal:
+Second terminal:
 
 ```powershell
 cd frontend
@@ -107,208 +223,231 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. FastAPI docs are at `http://localhost:8000/docs`.
+Open `http://localhost:5173`.
 
-To use SQLite locally, omit `DATABASE_URL` (the default is `backend/task_management.db`). Keep a stable `JWT_SECRET_KEY` in `backend/.env` so sessions survive API restarts. Set `COOKIE_SECURE=true` behind HTTPS.
+An older local SQLite file cannot save the Review status. Delete
+`backend/task_management.db` and run `python -m app.seed` again. PostgreSQL
+databases are updated automatically.
 
-## Accounts
+## How the main features work
 
-Run `python -m app.seed` from `backend` to create demo accounts. The email
-field accepts any text, so it does not need to be a real or existing address:
+**Sessions.** Login sets two HttpOnly cookies, so page scripts cannot read them.
+The access cookie lasts 15 minutes and is renewed automatically. The session
+lasts 8 hours, or 30 days with **Remember me**. Logging out ends it on the
+server, and changing a password ends the user's other sessions.
 
-| Role | Email text | Password |
-| --- | --- | --- |
-| Admin | `admin@taskflow.local` | `AdminPass123!` |
-| Employee | `asha@example.com` | `EmployeePass123!` |
-| Employee | `ben@example.com` | `EmployeePass123!` |
+**Board.** The columns are To Do, In Progress, Review and Completed. A move sends
+the new status and the card it was dropped in front of, and the API renumbers
+the whole column. If a move is refused, the card goes back and an error is shown.
 
-The login screen only accepts an existing account. An existing Admin creates
-Employee or Admin accounts from the **Create employee** and **Create admin**
-workspace pages. The entered email and password are saved and can be used to
-sign in later.
+**Due dates.** "Due soon" means due within 3 days, and "Overdue" means the date
+has passed. Completed tasks show neither. A new or changed due date cannot be
+before today (UTC), but a task that is already overdue can still be edited.
 
-## Demo data
+**Issues.** The statuses are Open, In Progress, Resolved and Closed. Every change
+is saved in the history. Members and the assignee can be mentioned with `@Name`.
+Deleting a task keeps its issues and only removes the link.
 
-`python -m app.seed_demo` fills the app for a presentation:
+**Files.** The limit is 10 MB. The API finds the type from the file's contents,
+not its name. Files are stored under random names in `backend/storage/`, and can
+only be downloaded through a route that checks permission. Deleting a project,
+task or file also deletes the stored file.
 
-- the demo admin and 10 demo employees, in different departments
-- 6 active and 2 archived projects with 51 tasks
-- 15 issues with comments, mentions and history
-- read and unread notifications, two announcements and 6 sample PNG and PDF files
+**Notifications.** The bell refreshes every 30 seconds. Nobody is notified about
+their own action.
 
-All dates are relative to the day it runs. It only adds data: existing accounts,
-passwords, projects and tasks are never changed. Running it again adds nothing
-while a demo project is still there. All new employees use the demo employee
-password above.
+| Event | Who is notified |
+| --- | --- |
+| Task assigned | The assignee |
+| Task status changed | Admins and the assignee |
+| Issue raised | Admins, its assignee and the assignee of the linked task |
+| Issue assigned | The assignee |
+| Mentioned in a comment | The mentioned person |
+| Announcement | All active users, or the chosen people |
 
-Run it in the same place as the backend, because the sample files are saved in
-that backend's storage. The passwords are public, so do not run it in production.
+**Archived projects.** Archiving deletes nothing. Existing tasks keep their
+status, assignee, due date and history, and can be viewed from the **Archived**
+tab. The project, its tasks, issues and files are read-only, and the API answers
+`409` to any change. Its tasks leave **My tasks**, the calendar and the
+dashboards. Restoring the project makes everything editable again.
 
-## Authorization rules
+**Dashboards.** Admins see all active projects. Employees see only their own
+tasks, notifications and assigned issues. Open issues are those with the status
+Open or In Progress. In the team workload, 8 open tasks fill the bar: it is
+green, amber from 5 and red from 8.
 
-Admins can manage projects, employees, assignments, and tasks. Employees can see only projects that contain tasks assigned to them, and only their own tasks, task history, calendar entries, and dashboard counts. Employee task updates accept only `status` and board moves; the API rejects assignment, due date, priority, task deletion, project changes, employee listing, and account creation by employees.
+## API
 
-The frontend stores no token in local storage. Login sets HttpOnly access and
-refresh cookies. Refresh rotates the refresh token and checks a revocable
-server-side session. Switch User accepts another email text before replacing
-the current session. An employee who opens the admin dashboard link is sent to
-the employee dashboard. Other forbidden role pages show an access denied
-screen, and unauthenticated navigation returns to login.
-
-Every account needs a name and a designation. Users without a designation are
-asked to add one after login. New passwords must have at least 8 characters,
-both when an admin creates an account and when users change their own. Users
-must enter their current password to change it.
-
-## Kanban board
-
-The columns are To Do, In Progress, Review, and Completed. Admins can move any
-card. Employees see and move only their own. A move sends the new status and
-the card it was dropped in front of. The API then renumbers the whole column,
-so cards hidden by a filter keep their order. If a move is refused, the card
-goes back and an error is shown.
-
-"Due soon" means due within 3 days, and "Overdue" means the due date has
-passed. Completed tasks show neither.
-
-A new or changed due date cannot be before today. A task that is already
-overdue can still be edited, moved, and completed. The date picker uses your
-local date and the API uses the UTC date.
-
-Existing PostgreSQL databases are updated at startup without changing any task
-status. An older local SQLite database cannot save the Review status: stop the
-backend, delete `backend/task_management.db`, and run `python -m app.seed`.
-
-## Issues
-
-Each project page has Tasks, Board, Issues, and Files tabs. Project members are all
-admins, plus employees with a task in that project. Deactivated users are not
-members. `get_project_members()` in `project_service.py` is the only place that
-decides this.
-
-- Members can view, raise, and comment on issues. An employee can link an issue
-  only to their own tasks. The linked task must be in the same project, and its
-  title is hidden from employees it does not belong to.
-- Only admins assign issues. They can choose any active employee or admin.
-- An assignee from outside the project can open only that issue: view, comment,
-  change its status, and reopen it. They cannot see the project, its tasks,
-  board, member list, or other issues. If the issue is reassigned, they lose
-  access. `can_open_issue()` in `issue_service.py` is the only place that
-  decides who can open an issue.
-- Admins and the assignee change the status: Open, In Progress, Resolved, or
-  Closed. The reporter can also reopen a resolved or closed issue.
-- The project members and the issue's assignee can be mentioned. Typing `@` in a
-  comment lists them. The API gives employees only the id and name of each
-  member. An outside assignee gets no list, but can type `@` and a full name.
-  Comments are shown as plain text.
-- Every change is saved in the issue history.
-- Deleting a task keeps its issues and only removes the link. Deleting a
-  project deletes its issues.
-
-## Files
-
-- Files can be added to a project in its **Files** tab, or to a task with its
-  **Files** button on the **Tasks** tab.
-- PNG, JPEG, WebP, and PDF files up to 10 MB are allowed. The API finds the type
-  from the file's first bytes, not from its name, and stops reading a file once
-  it passes the limit.
-- All project members see project files. A task's files are seen only by admins
-  and the task's assignee, so they follow the task when it is reassigned.
-  Outside issue assignees get no files.
-- The uploader or an admin can delete a file, while they can still see it.
-- Files are stored in `backend/storage/` under random names. The original name
-  is only shown as text. Files leave the API only through the download route,
-  which checks permission.
-- Deleting a task or project also deletes its stored files.
-
-## Notifications
-
-- An employee is notified when a task is assigned or reassigned to them.
-- Admins and the assignee are notified when a task's status changes, whether
-  the task was edited or its card was moved.
-- When an issue is raised, only the admins, its assignee, and the assignee of
-  the linked task are notified.
-- A user is notified when an issue is assigned to them or when a comment
-  mentions them.
-- Admins can send an announcement of up to 300 characters from the
-  notifications page, to everyone or to chosen people. Everyone means all active
-  users except the sender. Opening an announcement only marks it as read.
-- Nobody is notified about their own action, and deactivated users get nothing.
-- The bell and the notifications page refresh every 30 seconds.
-- Opening a notification goes to its project or issue and marks it as read. Users can
-  only see and change their own notifications.
-
-## Archived projects
-
-Only admins can archive or restore a project. Archiving deletes nothing:
-
-- Existing tasks keep their status, assignee, due date and history.
-- The project and its tasks can still be viewed from the **Archived** tab.
-  Employees see only their own tasks there, as in active projects.
-- The project is read-only. The API answers `409` to any attempt to edit or
-  delete it, to add, change or delete its tasks, or to raise, change or comment
-  on its issues, or to add or delete files. Issues can still be viewed, and
-  files can still be viewed and downloaded.
-- The project leaves the active list, and its tasks leave **My tasks** and the
-  calendar. The dashboard leaves out the project, its tasks and its issues.
-- Restoring the project makes everything editable again, exactly as it was.
-
-## Dashboards
-
-`GET /dashboard` returns different data for each role. The API decides this, not
-the page.
-
-- **Admin:** all active projects. Open issues are those with the status Open or
-  In Progress. Workload lists every active person: 8 open tasks fill the bar,
-  which is green, amber from 5 and red from 8.
-- **Employee:** only their own tasks (also as a chart by status), notifications and open issues assigned to
-  them, including issues from projects they are not in.
-- Archived projects are left out of every number.
-- The browser sends its local date, so the overdue numbers match the labels on
-  the tasks.
-
-## API outline
-
-An upload sends the file itself as the request body, with its name in the
-address: `POST /projects/{id}/attachments?name=photo.png`.
+The full documentation, with every field, is at `/docs` on the backend.
+"Member" means a project member.
 
 | Method | Endpoint | Access | Purpose |
 | --- | --- | --- | --- |
-| POST | `/auth/login` | Public | Sign in with saved email text and password |
-| POST | `/auth/logout` | Public | Revoke current session and clear cookies |
-| POST | `/auth/refresh` | Refresh cookie | Rotate session tokens |
-| POST | `/auth/switch-user` | Public | Verify another saved email/password and replace the browser session |
-| GET/PATCH | `/auth/me` | Signed in | Read or update own profile |
-| POST | `/auth/change-password` | Signed in | Change own password and log out the user's other sessions |
-| GET/POST/PATCH | `/employees[/{id}]` | Admin | List, create, edit, promote, and deactivate accounts |
-| GET/POST/PATCH/DELETE | `/projects[/{id}]` | Admin writes; employee reads assigned projects | Project operations |
-| GET | `/projects?archived=true` | Admin; employee sees assigned projects | List archived projects |
-| POST | `/projects/{id}/archive`, `/projects/{id}/restore` | Admin | Archive or restore a project |
-| GET/POST/PATCH/DELETE | `/projects/{id}/tasks`, `/tasks/{id}` | Admin writes; employee reads/updates own status | Task operations |
-| POST | `/tasks/{id}/move` | Admin; employee moves own | Move a card to a column and place |
-| GET | `/tasks/{id}/activity` | Admin or assigned employee | Task history |
-| GET | `/tasks/calendar?from=YYYY-MM-DD&to=YYYY-MM-DD` | Signed in | Admin sees all; employee sees own |
-| GET | `/projects/{id}/members` | Project members | Id and name of each member |
-| GET/POST | `/projects/{id}/issues` | Project members | List or raise issues |
-| GET | `/issues/{id}` | Project members and the assignee | Issue with its comments and history |
+| GET | `/health` | Public | Check that the API is running |
+| POST | `/auth/login` | Public | Log in |
+| POST | `/auth/switch-user` | Public | Log in as another account and end the current session |
+| POST | `/auth/refresh` | Refresh cookie | Renew the session |
+| POST | `/auth/logout` | Public | End the session and clear the cookies |
+| GET, PATCH | `/auth/me` | Signed in | Read or change own profile |
+| POST | `/auth/change-password` | Signed in | Change own password |
+| GET, POST | `/employees` | Admin | List or create accounts |
+| PATCH | `/employees/{id}` | Admin | Edit, change role, deactivate or reactivate |
+| GET | `/projects` | Signed in | List own projects; `?archived=true` lists archived ones |
+| POST | `/projects` | Admin | Create a project |
+| GET | `/projects/{id}` | Member | Project with its tasks; employees get only their own |
+| PATCH, DELETE | `/projects/{id}` | Admin | Edit or delete a project |
+| POST | `/projects/{id}/archive` | Admin | Archive a project |
+| POST | `/projects/{id}/restore` | Admin | Restore a project |
+| GET | `/projects/{id}/members` | Member | Id and name of each member |
+| GET | `/projects/{id}/tasks` | Member | List tasks, with `status`, `assignee_id`, `priority`, `search`, `sort_by` and `sort_order` |
+| POST | `/projects/{id}/tasks` | Admin | Create a task |
+| GET | `/tasks/{id}` | Admin or assignee | One task |
+| PATCH | `/tasks/{id}` | Admin; assignee for status only | Edit a task |
+| DELETE | `/tasks/{id}` | Admin | Delete a task |
+| POST | `/tasks/{id}/move` | Admin or assignee | Move a card to a column and place |
+| GET | `/tasks/{id}/activity` | Admin or assignee | Task history |
+| GET | `/tasks/calendar` | Signed in | Tasks due between `from` and `to`; employees get only their own |
+| GET, POST | `/projects/{id}/issues` | Member | List or raise issues |
+| GET | `/issues/{id}` | Member or assignee | Issue with comments and history |
 | PATCH | `/issues/{id}` | Admin; assignee for status only | Assign or change status |
 | POST | `/issues/{id}/reopen` | Admin, reporter or assignee | Reopen a resolved or closed issue |
-| POST | `/issues/{id}/comments` | Project members and the assignee | Add a comment, with optional @mentions |
-| GET/POST | `/projects/{id}/attachments` | Project members | List or upload files; employees see project files and their own tasks' files |
-| GET/POST | `/tasks/{id}/attachments` | Admin or assigned employee | List or upload files of a task |
+| POST | `/issues/{id}/comments` | Member or assignee | Add a comment |
+| GET, POST | `/projects/{id}/attachments` | Member | List or upload project files |
+| GET, POST | `/tasks/{id}/attachments` | Admin or assignee | List or upload task files |
 | GET | `/attachments/{id}/download` | Same as the file's project or task | Download a file |
 | DELETE | `/attachments/{id}` | Admin or uploader | Delete a file |
-| GET | `/notifications[?before_id={id}]` | Signed in | List own notifications, 50 at a time |
-| GET | `/notifications/unread-count` | Signed in | Count own unread notifications |
-| POST | `/notifications/{id}/read`, `/notifications/read-all` | Signed in; own only | Mark one or all as read |
+| GET | `/notifications` | Signed in | Own notifications, 50 at a time; `?before_id=` gives older ones |
+| GET | `/notifications/unread-count` | Signed in | Number of own unread notifications |
+| POST | `/notifications/{id}/read` | Owner | Mark one as read |
+| POST | `/notifications/read-all` | Signed in | Mark all own as read |
 | POST | `/notifications/announcements` | Admin | Send a message to everyone or to chosen people |
-| GET | `/dashboard[?today=YYYY-MM-DD]` | Signed in | Admin sees all active projects; employee sees own data |
+| GET | `/dashboard` | Signed in | Numbers for the user's role; `?today=YYYY-MM-DD` sets the date |
 
-Access cookies last 15 minutes. Refresh sessions last 8 hours unless Remember
-me is selected, then they last 30 days. When the access cookie has expired, the
-frontend refreshes the session automatically, including after a page reload. Logout revokes server sessions.
+An upload sends the file itself as the request body, with its name in the
+address: `POST /projects/5/attachments?name=photo.png`.
 
-## Run tests
+## Data model
+
+```mermaid
+erDiagram
+    EMPLOYEES {
+        int id PK
+        string name
+        string email UK
+        string password_hash
+        string role
+        bool is_active
+        string department
+        string designation
+        datetime created_at
+    }
+    AUTH_SESSIONS {
+        string id PK
+        int user_id FK
+        string refresh_token_hash
+        datetime expires_at
+        datetime revoked_at
+        datetime created_at
+    }
+    PROJECTS {
+        int id PK
+        string name
+        string description
+        datetime created_at
+        datetime archived_at
+        int archived_by FK
+    }
+    TASKS {
+        int id PK
+        int project_id FK
+        int assignee_id FK
+        string title
+        string description
+        string status
+        string priority
+        int position
+        date due_date
+        datetime created_at
+        datetime updated_at
+    }
+    TASK_ACTIVITIES {
+        int id PK
+        int task_id FK
+        string action
+        string details
+        datetime created_at
+    }
+    ISSUES {
+        int id PK
+        int project_id FK
+        int task_id FK
+        int reporter_id FK
+        int assignee_id FK
+        string title
+        string description
+        string severity
+        string status
+        datetime created_at
+        datetime updated_at
+    }
+    ISSUE_COMMENTS {
+        int id PK
+        int issue_id FK
+        int author_id FK
+        string body
+        datetime created_at
+    }
+    ISSUE_ACTIVITIES {
+        int id PK
+        int issue_id FK
+        int actor_id FK
+        string details
+        datetime created_at
+    }
+    ATTACHMENTS {
+        int id PK
+        int project_id FK
+        int task_id FK
+        int uploader_id FK
+        string name
+        string content_type
+        int size
+        string storage_key UK
+        datetime created_at
+    }
+    NOTIFICATIONS {
+        int id PK
+        int user_id FK
+        string message
+        string link
+        datetime read_at
+        datetime created_at
+    }
+    EMPLOYEES ||--o{ AUTH_SESSIONS : owns
+    EMPLOYEES ||--o{ NOTIFICATIONS : receives
+    EMPLOYEES |o--o{ PROJECTS : archived
+    EMPLOYEES |o--o{ TASKS : assigned
+    EMPLOYEES ||--o{ ISSUES : reports
+    EMPLOYEES |o--o{ ISSUES : assigned
+    EMPLOYEES ||--o{ ISSUE_COMMENTS : writes
+    EMPLOYEES ||--o{ ISSUE_ACTIVITIES : makes
+    EMPLOYEES ||--o{ ATTACHMENTS : uploads
+    PROJECTS ||--o{ TASKS : contains
+    PROJECTS ||--o{ ISSUES : contains
+    PROJECTS ||--o{ ATTACHMENTS : has
+    TASKS ||--o{ TASK_ACTIVITIES : records
+    TASKS |o--o{ ISSUES : linked
+    TASKS |o--o{ ATTACHMENTS : has
+    ISSUES ||--o{ ISSUE_COMMENTS : has
+    ISSUES ||--o{ ISSUE_ACTIVITIES : records
+```
+
+`employees` also has an unused `profile_picture` column, kept so that old data
+is not lost.
+
+## Tests
+
+**Backend.** The tests use a temporary database in memory, never your own data:
 
 ```powershell
 cd backend
@@ -316,138 +455,45 @@ python -m pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-Tests cover authentication, admin employee and project actions, employee scope checks, own task status changes, account switching, and logout revocation.
+They cover login and sessions, permissions for both roles, archived projects,
+the board, issues, files, notifications, the dashboards and the demo data.
 
-## Postman
+**Pull requests.** GitHub Actions runs the backend tests and the frontend build
+on every pull request into `develop` or `main`.
 
-Import the collection and environment files in `postman/`. The collection
-creates a unique Admin account, logs in with its saved email text, and then
-runs the admin API requests. Run it with Newman:
+**Postman.** Import the two files in `postman/`, or run them with Newman while
+the backend is running:
 
 ```powershell
 npx --yes newman run postman\Project_Task_Management.postman_collection.json -e postman\Project_Task_Management.postman_environment.json
 ```
 
-## Data model
-
-```mermaid
-erDiagram
-    EMPLOYEES {
-        INTEGER id PK
-        TEXT email UK
-        TEXT role
-        BOOLEAN is_active
-    }
-    AUTH_SESSIONS {
-        TEXT id PK
-        INTEGER user_id FK
-        TEXT refresh_token_hash
-        DATETIME expires_at
-        DATETIME revoked_at
-    }
-    PROJECTS {
-        INTEGER id PK
-        TEXT name
-        TEXT description
-        DATETIME archived_at
-        INTEGER archived_by FK
-    }
-    TASKS {
-        INTEGER id PK
-        INTEGER project_id FK
-        INTEGER assignee_id FK
-        DATE due_date
-        TEXT status
-        TEXT priority
-        INTEGER position
-    }
-    TASK_ACTIVITIES {
-        INTEGER id PK
-        INTEGER task_id FK
-        TEXT action
-        TEXT details
-    }
-    NOTIFICATIONS {
-        INTEGER id PK
-        INTEGER user_id FK
-        TEXT message
-        TEXT link
-        DATETIME read_at
-        DATETIME created_at
-    }
-    ISSUES {
-        INTEGER id PK
-        INTEGER project_id FK
-        INTEGER task_id FK
-        INTEGER reporter_id FK
-        INTEGER assignee_id FK
-        TEXT title
-        TEXT description
-        TEXT severity
-        TEXT status
-        DATETIME created_at
-        DATETIME updated_at
-    }
-    ISSUE_COMMENTS {
-        INTEGER id PK
-        INTEGER issue_id FK
-        INTEGER author_id FK
-        TEXT body
-        DATETIME created_at
-    }
-    ISSUE_ACTIVITIES {
-        INTEGER id PK
-        INTEGER issue_id FK
-        INTEGER actor_id FK
-        TEXT details
-        DATETIME created_at
-    }
-    ATTACHMENTS {
-        INTEGER id PK
-        INTEGER project_id FK
-        INTEGER task_id FK
-        INTEGER uploader_id FK
-        TEXT name
-        TEXT content_type
-        INTEGER size
-        TEXT storage_key UK
-        DATETIME created_at
-    }
-    PROJECTS ||--o{ ATTACHMENTS : has
-    TASKS |o--o{ ATTACHMENTS : has
-    EMPLOYEES ||--o{ ATTACHMENTS : uploads
-    PROJECTS ||--o{ ISSUES : contains
-    TASKS |o--o{ ISSUES : linked
-    EMPLOYEES ||--o{ ISSUES : reports
-    ISSUES ||--o{ ISSUE_COMMENTS : has
-    ISSUES ||--o{ ISSUE_ACTIVITIES : records
-    EMPLOYEES ||--o{ NOTIFICATIONS : receives
-    EMPLOYEES ||--o{ AUTH_SESSIONS : owns
-    EMPLOYEES ||--o{ TASKS : assigned
-    EMPLOYEES |o--o{ PROJECTS : archived
-    PROJECTS ||--o{ TASKS : contains
-    TASKS ||--o{ TASK_ACTIVITIES : records
-```
-
-The API creates missing tables and applies additive compatibility updates to existing databases at startup.
+The collection logs in as the demo admin, so run `app.seed` or `app.seed_demo`
+first. It creates its own projects, files and accounts. At the end it deletes the
+projects and files, and deactivates the accounts. Use a test database, because
+other admins get notifications about its tasks and issues.
 
 ## Project structure
 
 ```text
 backend/app/
-  models/       SQLAlchemy models
-  routers/      Auth, employees, projects, tasks, dashboard APIs
-  schemas/      Pydantic request and response validation
-  storage.py    Saves and deletes attached files
-  security.py   Password hashing, JWT cookies, session and RBAC dependencies
-  services/     Database operations
+  models/        Database tables
+  schemas/       Checks for request and response data
+  routers/       API routes and permission checks
+  services/      Rules and database work
+  security.py    Passwords, sessions and roles
+  storage.py     Saves and deletes attached files
+  database.py    Connection, and updates for older databases
+  seed.py        Demo accounts
+  seed_demo.py   Demo data, with its content in demo_data.py
+backend/tests/   Backend tests
 frontend/src/
-  api/          Cookie based API client
-  context/      Authentication session state
-  components/   Navigation, protected routes, profile menu, dialogs
-  pages/        Admin, employee, login, profile, calendar pages
+  api/           Calls to the API
+  context/       Signed in user and pop-up messages
+  components/    Shared parts, such as the board, forms and charts
+  pages/         One file for each page
+postman/         API collection and environment
 ```
 
-## GitHub and VS Code
-
-Open this directory with **File → Open Folder** in VS Code. The repository is connected to `https://github.com/VamshikaGD/project-task-manager.git`. `.env`, local database files, uploaded files, virtual environments, and frontend build files are ignored by Git.
+`.env` files, local databases, uploaded files, virtual environments and build
+files are ignored by Git.
