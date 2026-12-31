@@ -51,7 +51,7 @@ export default function ProjectListPage({ onOpenProject }) {
       <header className="page-header">
         <div>
           <p className="eyebrow">Workspace</p>
-          <h1>Projcts</h1>
+          <h1>Projects</h1>
         </div>
         <div className="header-actions">
           <button className="button-quiet icon-button" type="button" onClick={loadProjects} disabled={loading} aria-label="Refresh projects">
